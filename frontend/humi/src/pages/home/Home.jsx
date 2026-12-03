@@ -6,6 +6,7 @@ import Fragrancehero from '../../sections/fragance/Fragnancehero'
 import Insights from '../../sections/insights/Insights'
 import Shopbyuse from '../../sections/shopbyuse/Shopbyuse'
 import Productgrid from '../../sections/products/Productgrid'
+import SeasonalEdit from '../../sections/season/SeasonalEdit'
 
 const Home = () => {
   return (
@@ -13,6 +14,7 @@ const Home = () => {
       <div className="hero-sec">
         <Hero/>
       </div>
+      <SeasonalEdit/>
       <div className="text">
         <h1>Top Fragrances</h1>
       </div>

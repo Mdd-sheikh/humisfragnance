@@ -65,6 +65,7 @@ const AddProduct = () => {
   const [isFeatured, setIsFeatured] = useState(false);
   const [showOnHome, setShowOnHome] = useState(true);
   const [showOnShop, setShowOnShop] = useState(true);
+  const [seasons, setSeasons] = useState([]);
 
   // SEO
   const [metaTitle, setMetaTitle] = useState("");
@@ -158,6 +159,7 @@ const AddProduct = () => {
     setIsFeatured(false);
     setShowOnHome(true);
     setShowOnShop(true);
+    setSeasons([]);
     setMetaTitle("");
     setMetaDescription("");
     images.forEach((img) => URL.revokeObjectURL(img.previewUrl));
@@ -200,6 +202,7 @@ const AddProduct = () => {
       formData.append("isFeatured", isFeatured);
       formData.append("showOnHome", showOnHome);
       formData.append("showOnShop", showOnShop);
+      formData.append("seasons", JSON.stringify(seasons));
       formData.append("tags", JSON.stringify(tags));
 
       // clean variants: drop empty sku so it doesn't hit the unique index as ""
@@ -565,6 +568,25 @@ const AddProduct = () => {
           {!showOnHome && !showOnShop && isActive && (
             <span className="placement__warn"> This product won't appear on either page, only via a direct link.</span>
           )}
+        </p>
+
+        <p className="section-label">Best for season</p>
+        <div className="season-chips" role="group" aria-label="Best for season">
+          {[["winter", "Winter"], ["summer", "Summer"]].map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={seasons.includes(key)}
+              className={`season-chip${seasons.includes(key) ? " is-on" : ""}`}
+              onClick={() => setSeasons((prev) => (prev.includes(key) ? prev.filter((s) => s !== key) : [...prev, key]))}
+            >
+              {key === "winter" ? "❄" : "☀"} {label}
+            </button>
+          ))}
+        </div>
+        <p className="placement__hint">
+          Optional. Leave both off and the product is placed automatically by fragrance family (woody, oud, spicy and musk
+          for winter; citrus and floral for summer).
         </p>
 
         <div className="toggle-row">

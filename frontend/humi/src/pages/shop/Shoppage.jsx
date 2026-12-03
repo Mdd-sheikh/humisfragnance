@@ -25,7 +25,7 @@ const PAGE_SIZE = 12;
 const cap = (s = "") => s.charAt(0).toUpperCase() + s.slice(1);
 
 export default function Shoppage() {
-    const { API_URL } = useContext(Context);
+    const { API_URL, season } = useContext(Context);
     const [products, setProducts] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -33,6 +33,10 @@ export default function Shoppage() {
     const [params] = useSearchParams();
     const urlSearch = params.get("search") || "";
     const [query, setQuery] = useState(urlSearch);
+    // ?season=winter|summer (from the home banner) pre-selects the seasonal edit
+    const urlSeason = params.get("season");
+    const [seasonOnly, setSeasonOnly] = useState(urlSeason || "");
+    useEffect(() => setSeasonOnly(urlSeason || ""), [urlSeason]);
     // the navbar search box navigates to /shop?search=…, so follow the URL when it changes
     useEffect(() => setQuery(urlSearch), [urlSearch]);
     const [category, setCategory] = useState("all");
@@ -93,6 +97,7 @@ export default function Shoppage() {
         let list = products.filter((p) => {
             if (q && !`${p.name} ${p.category} ${p.description}`.toLowerCase().includes(q)) return false;
             if (category !== "all" && p.category !== category) return false;
+            if (seasonOnly && !p.seasonTags.includes(seasonOnly)) return false;
             if (genders.length && !genders.includes(p.gender)) return false;
             if (inStockOnly && p.stock <= 0) return false;
             if (p.price > priceCap) return false;
@@ -111,9 +116,9 @@ export default function Shoppage() {
 
         // sold-out items sink to the bottom whatever the sort
         return [...list].sort((a, b) => Number(a.stock <= 0) - Number(b.stock <= 0));
-    }, [products, query, category, genders, inStockOnly, priceCap, sortBy]);
+    }, [products, query, category, seasonOnly, genders, inStockOnly, priceCap, sortBy]);
 
-    useEffect(() => setVisible(PAGE_SIZE), [query, category, genders, inStockOnly, priceCap, sortBy]);
+    useEffect(() => setVisible(PAGE_SIZE), [query, category, seasonOnly, genders, inStockOnly, priceCap, sortBy]);
 
     const activeCount =
         (genders.length ? 1 : 0) + (inStockOnly ? 1 : 0) + (maxPrice !== null && maxPrice < priceBounds.max ? 1 : 0);
@@ -121,11 +126,12 @@ export default function Shoppage() {
     const clearAll = () => {
         setQuery("");
         setCategory("all");
+        setSeasonOnly("");
         setGenders([]);
         setInStockOnly(false);
         setMaxPrice(null);
     };
-    const hasFilters = query || category !== "all" || activeCount > 0;
+    const hasFilters = query || category !== "all" || seasonOnly || activeCount > 0;
 
     const toggleGender = (g) => setGenders((cur) => (cur.includes(g) ? cur.filter((x) => x !== g) : [...cur, g]));
 
@@ -158,11 +164,25 @@ export default function Shoppage() {
 
             <div className="shp-bar">
                 <div className="shp-chips" role="tablist" aria-label="Fragrance family">
+                    {season?.season && (
+                        <button
+                            role="tab"
+                            aria-selected={seasonOnly === season.season}
+                            className={`shp-chip shp-chip--season${seasonOnly === season.season ? " is-active" : ""}`}
+                            onClick={() => setSeasonOnly(seasonOnly === season.season ? "" : season.season)}
+                        >
+                            {season.season === "winter" ? "❄" : "☀"} {season.label} edit
+                            <span>{products.filter((p) => p.seasonTags.includes(season.season)).length}</span>
+                        </button>
+                    )}
                     <button
                         role="tab"
-                        aria-selected={category === "all"}
-                        className={`shp-chip${category === "all" ? " is-active" : ""}`}
-                        onClick={() => setCategory("all")}
+                        aria-selected={category === "all" && !seasonOnly}
+                        className={`shp-chip${category === "all" && !seasonOnly ? " is-active" : ""}`}
+                        onClick={() => {
+                            setCategory("all");
+                            setSeasonOnly("");
+                        }}
                     >
                         All <span>{products.length}</span>
                     </button>
@@ -204,6 +224,7 @@ export default function Shoppage() {
                     <span className="shp-count">{filtered.length} result{filtered.length === 1 ? "" : "s"}</span>
                     {query && <Tag onClick={() => setQuery("")}>“{query}”</Tag>}
                     {category !== "all" && <Tag onClick={() => setCategory("all")}>{cap(category)}</Tag>}
+                    {seasonOnly && <Tag onClick={() => setSeasonOnly("")}>{cap(seasonOnly)} edit</Tag>}
                     {genders.map((g) => (
                         <Tag key={g} onClick={() => toggleGender(g)}>{GENDER_OPTIONS.find((o) => o.value === g)?.label}</Tag>
                     ))}

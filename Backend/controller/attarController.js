@@ -3,6 +3,7 @@ import streamifier from "streamifier";
 import cloudinary from "../config/cloudinary.js";
 import slugify from "slugify"; // npm i slugify
 import Product from "../models/attarModel.js"; // capitalized for clarity
+import { SEASONS, seasonFilter } from "../services/seasonService.js";
 
 const storage = multer.memoryStorage();
 export const upload = multer({ storage });
@@ -24,6 +25,12 @@ const uploadToCloudinary = (fileBuffer) => {
 // ---------------- CREATE ----------------
 const toBool = (value, fallback) =>
     value === undefined || value === "" ? fallback : value === true || value === "true";
+
+// accepts a JSON array string (from form-data) or an array; keeps only known seasons
+const cleanSeasons = (value) => {
+    const list = typeof value === "string" ? parseJson(value, []) : value;
+    return Array.isArray(list) ? [...new Set(list.filter((s) => s === "winter" || s === "summer"))] : [];
+};
 
 const parseJson = (value, fallback) => {
     try {
@@ -51,6 +58,7 @@ export const createAttarproduct = async (req, res) => {
             isFeatured,
             showOnHome,
             showOnShop,
+            seasons,
         } = req.body;
 
         if (!name || !description || !price || !category) {
@@ -98,6 +106,7 @@ export const createAttarproduct = async (req, res) => {
             isFeatured: toBool(isFeatured, false),
             showOnHome: toBool(showOnHome, true),
             showOnShop: toBool(showOnShop, true),
+            seasons: cleanSeasons(seasons),
         });
 
         return res.status(201).json({ message: "Product created", success: true });
@@ -110,7 +119,7 @@ export const createAttarproduct = async (req, res) => {
 // ---------------- GET ALL ----------------
 export const getAttarproduct = async (req, res) => {
     try {
-        const { category, search, placement, page = 1 } = req.query;
+        const { category, search, placement, season, page = 1 } = req.query;
         // cap the page size so ?limit=100000 can't dump the catalogue; storefront pages ask for what they need
         const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 20));
 
@@ -122,6 +131,9 @@ export const getAttarproduct = async (req, res) => {
         // anything that isn't explicitly false still shows.
         if (placement === "home") filter.showOnHome = { $ne: false };
         if (placement === "shop") filter.showOnShop = { $ne: false };
+
+        // ?season=winter|summer: tagged for that season, or (untagged) a family that suits it
+        if (SEASONS[season]) filter.$and = [seasonFilter(season)];
 
         // newest first; on the home page featured products are pinned above the rest
         const sort = placement === "home" ? { isFeatured: -1, createdAt: -1 } : { createdAt: -1 };
@@ -215,6 +227,7 @@ export const updateAttarproduct = async (req, res) => {
         }
 
         if (updates.tags) updates.tags = JSON.parse(updates.tags);
+        if (updates.seasons !== undefined) updates.seasons = cleanSeasons(updates.seasons);
         if (updates.variants) {
             // keep each variant's _id (orders reference variantId); drop empty sku
             updates.variants = JSON.parse(updates.variants).map((v) => {

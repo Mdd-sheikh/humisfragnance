@@ -36,6 +36,7 @@ const EditProductModal = ({ product, apiUrl, onClose, onSaved }) => {
         // products created before this option existed have no value stored and are shown everywhere
         showOnHome: product.showOnHome ?? true,
         showOnShop: product.showOnShop ?? true,
+        seasons: product.seasons ?? [],
     });
     const [variants, setVariants] = useState((product.variants ?? []).map(toVariantForm));
     const [existingImages, setExistingImages] = useState(product.images ?? []);
@@ -119,6 +120,7 @@ const EditProductModal = ({ product, apiUrl, onClose, onSaved }) => {
         data.append("isFeatured", form.isFeatured);
         data.append("showOnHome", form.showOnHome);
         data.append("showOnShop", form.showOnShop);
+        data.append("seasons", JSON.stringify(form.seasons));
         data.append(
             "variants",
             JSON.stringify(
@@ -344,6 +346,21 @@ const EditProductModal = ({ product, apiUrl, onClose, onSaved }) => {
                             <input type="checkbox" checked={form.showOnShop} onChange={setField("showOnShop")} />
                             Show on Shop page
                         </label>
+                        {[["winter", "Best for Winter"], ["summer", "Best for Summer"]].map(([key, label]) => (
+                            <label className="mcheck" key={key}>
+                                <input
+                                    type="checkbox"
+                                    checked={form.seasons.includes(key)}
+                                    onChange={(e) =>
+                                        setForm((f) => ({
+                                            ...f,
+                                            seasons: e.target.checked ? [...f.seasons, key] : f.seasons.filter((s) => s !== key),
+                                        }))
+                                    }
+                                />
+                                {label}
+                            </label>
+                        ))}
                         <label className="mcheck">
                             <input type="checkbox" checked={form.isFeatured} onChange={setField("isFeatured")} />
                             Featured (pinned first on Home)

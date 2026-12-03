@@ -80,14 +80,13 @@ export const updateProfile = async (req, res) => {
         const user = await Users.findById(req.user.id).select("email");
         if (!user) return fail(res, 404, "Account not found");
 
-        const profile = (await Profile.findOne({ user: user._id })) || new Profile({ user: user._id, email: user.email });
+        const profile = (await Profile.findOne({ user: user._id })) || new Profile({ user: user._id });
 
         profile.firstName = firstName.trim();
         profile.lastName = lastName.trim();
         profile.phone = phone.trim();
         profile.dob = dob || undefined;
         profile.gender = gender;
-        if (!profile.email) profile.email = user.email;
 
         if (req.file) {
             const result = await uploadToCloudinary(req.file.buffer);
@@ -100,7 +99,18 @@ export const updateProfile = async (req, res) => {
             profile.avatarPublicId = undefined;
         }
 
-        await profile.save();
+        try {
+            await profile.save();
+        } catch (saveError) {
+            // Self-heal: an old unique index on profiles.email (see services/migrations.js) can still be
+            // present if the migration hasn't run yet. Drop it and retry once instead of failing the user.
+            if (saveError.code === 11000 && /email/.test(saveError.message)) {
+                await Profile.collection.dropIndex("email_1").catch(() => {});
+                await profile.save();
+            } else {
+                throw saveError;
+            }
+        }
         res.status(200).json({
             success: true,
             message: "Profile updated",

@@ -13,6 +13,7 @@ const ContextProvider = ({ children }) => {
     const [cart, setCart] = useState({}); // { [productId]: { ...product, qty } } — local display shape
     const [products, setProducts] = useState([]); // needed to resolve cart item details
     const [wishlistIds, setWishlistIds] = useState([]); // product ids the shopper has hearted
+    const [season, setSeason] = useState(null); // { season: "winter"|"summer"|null, label, headline, text, ... }
 
 
 
@@ -68,6 +69,18 @@ const ContextProvider = ({ children }) => {
             fetchCart();
         }
     }, [token, products]);
+
+    // ===================================== seasonal edit (set by the owner in the admin, or by the date) ====================
+    useEffect(() => {
+        let cancelled = false;
+        axios
+            .get(`${API_URL}/settings/season`)
+            .then((res) => !cancelled && res.data?.success && setSeason(res.data))
+            .catch(() => {}); // no season banner if the call fails; the rest of the store is unaffected
+        return () => {
+            cancelled = true;
+        };
+    }, [API_URL]);
 
     // ===================================== wishlist (hearts) — needs a login, synced with the server ==========================
     const fetchWishlist = async () => {
@@ -235,6 +248,7 @@ const ContextProvider = ({ children }) => {
         setWishlistIds,
         toggleWishlist,
         fetchWishlist,
+        season,
 
     };
 

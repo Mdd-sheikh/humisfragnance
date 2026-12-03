@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { SEASONS } from "../services/seasonService.js";
 
 // Each size/volume option can have its own price and stock
 const variantSchema = new mongoose.Schema({
@@ -90,6 +91,9 @@ const attarSchema = new mongoose.Schema({
 
     // Where the admin wants this product to appear. Products created before these fields existed
     // have neither set, and the storefront queries treat "missing" as "show" (see attarController).
+    // Seasons the admin tagged this product for. Empty = decided by the fragrance family (seasonService).
+    seasons: [{ type: String, enum: ["winter", "summer"] }],
+
     showOnHome: { type: Boolean, default: true },
     showOnShop: { type: Boolean, default: true },
 
@@ -116,6 +120,11 @@ export const availableStock = (product) =>
 
 attarSchema.virtual("totalStock").get(function () {
     return availableStock(this);
+});
+// Effective seasons: the admin's tags, or the families that suit each season when untagged.
+attarSchema.virtual("seasonTags").get(function () {
+    if (this.seasons?.length) return this.seasons;
+    return Object.keys(SEASONS).filter((s) => SEASONS[s].categories.includes(this.category));
 });
 attarSchema.virtual("inStock").get(function () {
     return availableStock(this) > 0;

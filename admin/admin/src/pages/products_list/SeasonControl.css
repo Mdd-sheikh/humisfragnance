@@ -1,0 +1,31 @@
+.season-card {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.9rem 1.5rem;
+    align-items: center;
+    padding: 1.1rem 1.25rem;
+    margin-bottom: 1.25rem;
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    background: linear-gradient(135deg, #fbf3d9 0%, #ffffff 70%);
+}
+.season-card__status { display: flex; align-items: center; gap: 0.9rem; min-width: 0; }
+.season-card__icon { flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--bg-surface); color: var(--text-secondary); }
+.season-card__icon.is-on { background: var(--color-primary); color: #fff; }
+.season-card h2 { margin: 0; font-family: var(--font-display); font-size: 1.1rem; font-weight: 600; color: var(--text-primary); }
+.season-card p { margin: 2px 0 0; font-size: 0.86rem; color: var(--text-secondary); line-height: 1.45; }
+
+.season-card__modes { display: inline-flex; flex-wrap: wrap; gap: 6px; padding: 4px; border-radius: 12px; background: var(--bg-card); border: 1px solid var(--border-color); }
+.season-mode { display: inline-flex; align-items: center; gap: 6px; padding: 0.5rem 0.9rem; border: none; border-radius: 9px; background: transparent; color: var(--text-secondary); font: 700 0.82rem var(--font-body); cursor: pointer; transition: background-color 0.15s ease, color 0.15s ease; }
+.season-mode:hover:not(:disabled) { background: var(--bg-secondary); color: var(--text-primary); }
+.season-mode.is-active { background: var(--color-primary); color: #fff; }
+.season-mode:disabled { opacity: 0.6; cursor: wait; }
+.season-mode:focus-visible { outline: 2px solid var(--color-primary-light); outline-offset: 2px; }
+
+.season-card__hint { grid-column: 1 / -1; margin: 0; padding-top: 0.7rem; border-top: 1px dashed var(--border-color); font-size: 0.78rem; color: var(--text-secondary); }
+
+@media (max-width: 760px) {
+    .season-card { grid-template-columns: 1fr; }
+    .season-card__modes { width: 100%; }
+    .season-mode { flex: 1 1 45%; justify-content: center; }
+}

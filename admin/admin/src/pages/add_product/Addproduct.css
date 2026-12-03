@@ -606,3 +606,19 @@
     justify-content: center;
   }
 }
+
+/* ---- season chips ---- */
+.season-chips { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 0.7rem; }
+.season-chip {
+  padding: 0.55rem 1.1rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font: 700 0.88rem var(--font-body);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.season-chip:hover { border-color: var(--color-primary-light); }
+.season-chip.is-on { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+.season-chip:focus-visible { outline: 2px solid var(--color-primary-light); outline-offset: 2px; }

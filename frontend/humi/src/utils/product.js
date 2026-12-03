@@ -51,6 +51,7 @@ export const mapProduct = (p) => {
     isBestSeller: !!p.tags?.some((t) => /best/i.test(t)),
     isFeatured: !!p.isFeatured,
     createdAt: p.createdAt,
+    seasonTags: p.seasonTags || [],
     isNew: isNewProduct(p.createdAt),
     rating: p.ratings?.average || 0,
     reviews: p.ratings?.count || 0,

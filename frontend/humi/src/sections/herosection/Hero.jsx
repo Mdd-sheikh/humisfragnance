@@ -1,10 +1,12 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useContext, useMemo } from "react";
+import { Link } from "react-router-dom";
+import { Context } from "../../context/Context";
 import { FiArrowLeft, FiArrowRight } from "react-icons/fi";
 import "./Hero.css";
 import { Assets } from "../../assets/Assests";
 
 // Replace `image` with your real product photo path for each slide.
-const slides = [
+const baseSlides = [
   {
     eyebrow: "New Collection",
     title: "Essence of Elegance",
@@ -20,7 +22,7 @@ const slides = [
     description:
       "A warm, resinous signature scent layered with vanilla and soft musk — made for evenings that linger.",
     ctaText: "Explore",
-    ctaLink: "/collections/amber",
+    ctaLink: "/shop",
     image: Assets.party_wear,
   },
   {
@@ -29,7 +31,7 @@ const slides = [
     description:
       "Delicate florals wrapped in silk-soft powder notes. Our most-loved fragrance, now restocked.",
     ctaText: "Shop Now",
-    ctaLink: "/shop/velvet-bloom",
+    ctaLink: "/shop",
     image: Assets.summer_wear,
   },
 ];
@@ -37,6 +39,24 @@ const slides = [
 const AUTOPLAY_MS = 3000;
 
 function Hero() {
+  const { season } = useContext(Context);
+
+  // when a season is active (winter / summer) its slide leads the carousel
+  const slides = useMemo(() => {
+    if (!season?.season) return baseSlides;
+    return [
+      {
+        eyebrow: season.season === "winter" ? "❄ Winter Edit" : "☀ Summer Edit",
+        title: season.headline,
+        description: season.text,
+        ctaText: `Shop the ${season.label.toLowerCase()} edit`,
+        ctaLink: `/shop?season=${season.season}`,
+        image: season.season === "winter" ? Assets.winter_wear : Assets.summer_wear,
+      },
+      ...baseSlides,
+    ];
+  }, [season]);
+
   const [current, setCurrent] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [progressKey, setProgressKey] = useState(0);
@@ -52,7 +72,7 @@ function Hero() {
   const goTo = useCallback((index) => {
     setCurrent(() => (index + slides.length) % slides.length);
     setProgressKey((k) => k + 1);
-  }, []);
+  }, [slides.length]);
 
   const goNext = useCallback(() => goTo(current + 1), [current, goTo]);
   const goPrev = useCallback(() => goTo(current - 1), [current, goTo]);
@@ -67,7 +87,7 @@ function Hero() {
     }, AUTOPLAY_MS);
 
     return () => clearInterval(timer);
-  }, [isPaused, current, prefersReducedMotion]);
+  }, [isPaused, current, prefersReducedMotion, slides.length]);
 
   // Keyboard navigation
   const handleKeyDown = (e) => {
@@ -146,9 +166,9 @@ function Hero() {
 
               <p className="hero-description">{slide.description}</p>
 
-              <a href={slide.ctaLink} className="hero-cta">
+              <Link to={slide.ctaLink} className="hero-cta">
                 {slide.ctaText}
-              </a>
+              </Link>
             </div>
           </div>
         ))}

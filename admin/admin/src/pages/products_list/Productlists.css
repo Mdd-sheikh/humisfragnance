@@ -580,3 +580,5 @@
 .ptag--on { background: rgba(46, 125, 50, 0.12); color: var(--success, #2e7d32); }
 .ptag--new { background: var(--color-primary-light, #c9a227); color: var(--color-primary-dark, #4b3a00); }
 .ptag--feat { background: rgba(117, 91, 0, 0.14); color: var(--color-primary-dark, #4b3a00); }
+
+.ptag--season { background: rgba(70, 120, 180, 0.12); color: #2c5282; }

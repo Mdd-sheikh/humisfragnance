@@ -13,6 +13,7 @@ import { toast } from "react-toastify";
 import "./Productlists.css";
 import "./EditProductModal.css";
 import EditProductModal from "./EditProductModal";
+import SeasonControl from "./SeasonControl";
 import { Context } from "../../context/Context";
 
 const FILTERS = ["All Items", "floral", "woody", "musk", "oud", "citrus", "spicy"];
@@ -59,6 +60,7 @@ const normalizeProduct = (product) => ({
     isFeatured: !!product.isFeatured,
     showOnHome: product.showOnHome !== false, // missing = shown (older products)
     showOnShop: product.showOnShop !== false,
+    seasonTags: product.seasonTags ?? [],
     isNew: Date.now() - new Date(product.createdAt).getTime() < 30 * 86400000,
 });
 
@@ -170,6 +172,8 @@ const Productlists = () => {
                 </button></Link>
             </div>
 
+            <SeasonControl />
+
             {/* Stock summary */}
             <div className="stock-summary">
                 <div className="stock-summary__tile">
@@ -268,6 +272,9 @@ const Productlists = () => {
                                             <p className="product-row__tags">
                                                 {product.isNew && <span className="ptag ptag--new">New</span>}
                                                 {product.isFeatured && <span className="ptag ptag--feat">Featured</span>}
+                                                {product.seasonTags.map((s) => (
+                                                    <span key={s} className="ptag ptag--season">{s === "winter" ? "❄ Winter" : "☀ Summer"}</span>
+                                                ))}
                                                 <span className={`ptag${product.showOnHome ? " ptag--on" : ""}`}>{product.showOnHome ? "On Home" : "Not on Home"}</span>
                                                 <span className={`ptag${product.showOnShop ? " ptag--on" : ""}`}>{product.showOnShop ? "On Shop" : "Not on Shop"}</span>
                                             </p>

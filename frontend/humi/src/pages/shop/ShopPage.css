@@ -98,6 +98,9 @@
 .shp-chip.is-active { background: var(--gold-deep); border-color: var(--gold-deep); color: #fff; }
 .shp-chip.is-active span { opacity: 0.75; }
 
+.shp-chip--season { border-color: var(--gold); background: #fbf3d9; }
+.shp-chip--season.is-active { background: var(--gold-deep); border-color: var(--gold-deep); }
+
 .shp-tools { display: flex; align-items: center; gap: 10px; flex: none; }
 .shp-btn {
   display: inline-flex;
