@@ -3,7 +3,7 @@ import Hero from '../../sections/herosection/Hero'
 import Faqaccordion from '../../sections/faqsection/Faqaccordion'
 import './Home.css'
 import Fragrancehero from '../../sections/fragance/Fragnancehero'
-import Insights from '../../sections/insights/Insights'
+import HomeJournal from '../../sections/journal/HomeJournal'
 import Shopbyuse from '../../sections/shopbyuse/Shopbyuse'
 import Productgrid from '../../sections/products/Productgrid'
 import SeasonalEdit from '../../sections/season/SeasonalEdit'
@@ -21,8 +21,8 @@ const Home = () => {
       <div className="products-display">
         <Productgrid/>
       </div>
-      <div className="insign-section">
-        <Insights/>
+      <div className="journal-section">
+        <HomeJournal/>
       </div>
       <div className="fragnace-section">
         <Fragrancehero/>
