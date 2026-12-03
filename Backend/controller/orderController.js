@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import razorpay from "../config/razorpay.js";
-import Product from "../models/attarModel.js";
+import Product, { availableStock } from "../models/attarModel.js";
 import Address from "../models/addressModel.js"
 import Order from "../models/placeorder.js";
 import { removefromCart, clearCartItem } from "./cartController.js";
@@ -29,7 +29,14 @@ const priceItems = async (items) => {
             if (variant.stock < item.quantity) throw bad(`Insufficient stock for ${product.name} (${variant.size})`);
             unitPrice = variant.discountPrice || variant.price;
         } else {
-            if (product.stock < item.quantity) throw bad(`Insufficient stock for ${product.name}`);
+            if (availableStock(product) < item.quantity) {
+                throw bad(
+                    availableStock(product) <= 0
+                        ? `${product.name} is out of stock`
+                        : `Only ${availableStock(product)} left of ${product.name}`
+                );
+            }
+            // price shown in the shop (product level) is what is charged when no size is picked
             unitPrice = product.discountPrice || product.price;
         }
 
@@ -66,10 +73,21 @@ const finalizeOrder = async (order, paymentType) => {
                 { $inc: { "variants.$.stock": -item.quantity } }
             );
         } else {
-            result = await Product.updateOne(
-                { _id: item.product, stock: { $gte: item.quantity } },
-                { $inc: { stock: -item.quantity } }
-            );
+            // No size recorded on the order: take the units from the first variant that can cover
+            // them (that is where the admin panel keeps the count), else the product-level stock.
+            const doc = await Product.findById(item.product).select("variants stock");
+            const cover = doc?.variants?.find((v) => (v.stock ?? 0) >= item.quantity);
+            if (cover) {
+                result = await Product.updateOne(
+                    { _id: item.product, "variants._id": cover._id, "variants.stock": { $gte: item.quantity } },
+                    { $inc: { "variants.$.stock": -item.quantity } }
+                );
+            } else {
+                result = await Product.updateOne(
+                    { _id: item.product, stock: { $gte: item.quantity } },
+                    { $inc: { stock: -item.quantity } }
+                );
+            }
         }
 
         if (result.modifiedCount === 0) {

@@ -13,6 +13,7 @@ import dashboardRouter from './routes/dashboardRouter.js';
 import queryRouter from './routes/queryRouter.js';
 import adminRouter from './routes/adminRouter.js';
 import couponRouter from './routes/couponRouter.js';
+import accountRouter from './routes/accountRouter.js';
 
 dotenv.config()
 
@@ -36,6 +37,7 @@ app.use("/api/dashboard", dashboardRouter);
 app.use("/api/query", queryRouter);
 app.use("/api/admin", adminRouter);
 app.use("/api/coupon", couponRouter);
+app.use("/api/account", accountRouter);
 
 
 

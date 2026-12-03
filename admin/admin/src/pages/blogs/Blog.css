@@ -271,7 +271,7 @@
 
 /* Toggles */
 
-.toggle {
+.blog-form-page .toggle {
     display: flex;
     align-items: center;
     gap: 10px;
@@ -279,14 +279,14 @@
     cursor: pointer;
 }
 
-.toggle input {
+.blog-form-page .toggle input {
     position: absolute;
     opacity: 0;
     width: 1px;
     height: 1px;
 }
 
-.toggle__track {
+.blog-form-page .toggle__track {
     position: relative;
     width: 36px;
     height: 20px;
@@ -296,7 +296,7 @@
     flex-shrink: 0;
 }
 
-.toggle__thumb {
+.blog-form-page .toggle__thumb {
     position: absolute;
     top: 2px;
     left: 2px;
@@ -307,15 +307,15 @@
     transition: transform 0.15s ease;
 }
 
-.toggle input:checked+.toggle__track {
+.blog-form-page .toggle input:checked+.toggle__track {
     background: var(--green);
 }
 
-.toggle input:checked+.toggle__track .toggle__thumb {
+.blog-form-page .toggle input:checked+.toggle__track .toggle__thumb {
     transform: translateX(16px);
 }
 
-.toggle input:focus-visible+.toggle__track {
+.blog-form-page .toggle input:focus-visible+.toggle__track {
     outline: 2px solid var(--bronze);
     outline-offset: 2px;
 }

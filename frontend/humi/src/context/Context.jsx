@@ -1,6 +1,7 @@
 import { createContext, useState, useMemo, useEffect } from "react";
 import axios from "axios";
 import { toast } from "react-toastify";
+import { mapProduct } from "../utils/product";
 
 export const Context = createContext(null);
 
@@ -11,6 +12,7 @@ const ContextProvider = ({ children }) => {
     const [token, setToken] = useState(localStorage.getItem("token") || null);
     const [cart, setCart] = useState({}); // { [productId]: { ...product, qty } } — local display shape
     const [products, setProducts] = useState([]); // needed to resolve cart item details
+    const [wishlistIds, setWishlistIds] = useState([]); // product ids the shopper has hearted
 
 
 
@@ -23,13 +25,8 @@ const ContextProvider = ({ children }) => {
     // =================================================== fetch all products once, so cart can look up name/price/image==========================
     const fetchProducts = async () => {
         try {
-            const res = await axios.get(`${API_URL}/product/get`);
-            const mapped = (res.data.products || []).map((p) => ({
-                id: p._id,
-                name: p.name,
-                image: p.images?.[0]?.url || "",
-                price: p.discountPrice || p.price,
-            }));
+            const res = await axios.get(`${API_URL}/product/get`, { params: { limit: 200 } });
+            const mapped = (res.data.products || []).map(mapProduct);
             setProducts(mapped);
         } catch (err) {
             console.error("Failed to fetch products:", err);
@@ -72,6 +69,47 @@ const ContextProvider = ({ children }) => {
         }
     }, [token, products]);
 
+    // ===================================== wishlist (hearts) — needs a login, synced with the server ==========================
+    const fetchWishlist = async () => {
+        if (!token) return;
+        try {
+            const res = await axios.get(`${API_URL}/account/wishlist`, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            if (res.data.success) setWishlistIds(res.data.ids || []);
+        } catch (err) {
+            console.error("Failed to load wishlist:", err.response?.data?.message || err.message);
+        }
+    };
+
+    useEffect(() => {
+        if (token) fetchWishlist();
+        else setWishlistIds([]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [token]);
+
+    // optimistic toggle; rolls back if the server says no
+    const toggleWishlist = async (productId, openLogin) => {
+        if (!token) {
+            toast.info("Log in to save items to your wishlist");
+            openLogin?.();
+            return;
+        }
+        const has = wishlistIds.includes(productId);
+        setWishlistIds((prev) => (has ? prev.filter((id) => id !== productId) : [productId, ...prev]));
+        try {
+            await axios({
+                method: has ? "delete" : "post",
+                url: `${API_URL}/account/wishlist/${productId}`,
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            toast.success(has ? "Removed from wishlist" : "Saved to your wishlist");
+        } catch (err) {
+            setWishlistIds((prev) => (has ? [productId, ...prev] : prev.filter((id) => id !== productId)));
+            toast.error(err.response?.data?.message || "Couldn't update your wishlist");
+        }
+    };
+
     //========================================add to cart (optimistic local update + backend sync)====================
     const addToCart = async (product, qty) => {
         setCart((prev) => ({
@@ -107,6 +145,7 @@ const ContextProvider = ({ children }) => {
     const handleLogout = () => {
         setToken(null);
         setCart({});
+        setWishlistIds([]);
         localStorage.removeItem("token");
     };
 
@@ -192,7 +231,11 @@ const ContextProvider = ({ children }) => {
         token,
         setToken,
         handleLogout,
-        
+        wishlistIds,
+        setWishlistIds,
+        toggleWishlist,
+        fetchWishlist,
+
     };
 
     return <Context.Provider value={value}>{children}</Context.Provider>;

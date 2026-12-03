@@ -4,6 +4,9 @@ import { toast } from "react-toastify";
 import "./Productgrid.css";
 import { Context } from "../../context/Context";
 import { Link } from "react-router-dom";
+import { mapProduct } from "../../utils/product";
+
+const HOME_LIMIT = 8; // latest products shown on the home page
 
 /* ---------------- Small building blocks ---------------- */
 
@@ -68,6 +71,7 @@ function ProductCard({ product, onAdd }) {
       <Link to={`/product/${product.id}`} className="pg-card__link">
         <div className="pg-card__media">
           {product.compareAt && <span className="pg-card__badge">Sale</span>}
+          {product.isNew && <span className="pg-card__badge pg-card__badge--new">New</span>}
           {product.image ? (
             <img className="pg-card__img" src={product.image} alt={product.alt || product.name} loading="lazy" />
           ) : (
@@ -220,25 +224,9 @@ export default function Productgrid() {
   const fetchProducts = async () => {
     setLoading(true);
     try {
-      const res = await axios.get(`${API_URL}/product/get`);
-
-      // no success field from backend — check products array instead
-      const mapped = (res.data.products || []).map((p) => ({
-        id: p._id,
-        name: p.name,
-        slug: p.slug,
-        image: p.images?.[0]?.url || "",
-        alt: p.name,
-        price: p.discountPrice || p.price,
-        compareAt: p.discountPrice ? p.price : null,
-        rating: p.ratings?.average || 0,
-        reviews: p.ratings?.count || 0,
-        category: p.category,
-        stock: p.stock,
-        variants: p.variants,
-      }));
-
-      setProducts(mapped);
+      // only products marked "Show on Home page" in the admin; the server sorts featured first, then newest
+      const res = await axios.get(`${API_URL}/product/get`, { params: { placement: "home", limit: HOME_LIMIT } });
+      setProducts((res.data.products || []).map(mapProduct));
     } catch (err) {
       const msg = err.response?.data?.message || err.message || "Something went wrong";
       toast.error(msg);

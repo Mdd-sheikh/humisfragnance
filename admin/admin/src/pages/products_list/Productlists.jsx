@@ -56,6 +56,10 @@ const normalizeProduct = (product) => ({
     price: product.price,
     discountPrice: product.discountPrice,
     isActive: product.isActive,
+    isFeatured: !!product.isFeatured,
+    showOnHome: product.showOnHome !== false, // missing = shown (older products)
+    showOnShop: product.showOnShop !== false,
+    isNew: Date.now() - new Date(product.createdAt).getTime() < 30 * 86400000,
 });
 
 const mapResponse = (data) => ({
@@ -261,6 +265,12 @@ const Productlists = () => {
                                         <div>
                                             <p className="product-row__name">{product.name}</p>
                                             <p className="product-row__id">ID: {product.id}</p>
+                                            <p className="product-row__tags">
+                                                {product.isNew && <span className="ptag ptag--new">New</span>}
+                                                {product.isFeatured && <span className="ptag ptag--feat">Featured</span>}
+                                                <span className={`ptag${product.showOnHome ? " ptag--on" : ""}`}>{product.showOnHome ? "On Home" : "Not on Home"}</span>
+                                                <span className={`ptag${product.showOnShop ? " ptag--on" : ""}`}>{product.showOnShop ? "On Shop" : "Not on Shop"}</span>
+                                            </p>
                                         </div>
                                     </div>
 

@@ -1,909 +1,811 @@
-import React, { useState, useRef, useContext, useEffect } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import axios from "axios";
+import { toast } from "react-toastify";
 import {
-    FiChevronDown,
     FiUser,
-    FiLock,
     FiMapPin,
-    FiClock,
-    FiTruck,
-    FiPackage,
+    FiHeart,
+    FiLock,
     FiBell,
-    FiMail,
-    FiGlobe,
-    FiCreditCard,
     FiHelpCircle,
-    FiShield,
-    FiFileText,
+    FiCamera,
+    FiTrash2,
     FiEdit2,
+    FiPlus,
     FiEye,
     FiEyeOff,
-    FiPlus,
-    FiTrash2,
-    FiHeadphones,
+    FiCheck,
+    FiPackage,
+    FiShoppingBag,
+    FiMessageCircle,
+    FiLogOut,
+    FiAlertTriangle,
+    FiLoader,
 } from "react-icons/fi";
 import "./Settingspage.css";
-import axios from 'axios'
 import { Context } from "../../context/Context";
-import { toast } from "react-toastify";
-import { useParams } from "react-router-dom";
+import { formatINR } from "../../utils/product";
+import { EMPTY_ADDRESS, cleanPhone, passwordStrength, validateAddress } from "../../utils/address";
 
-// ---------- Mock data (swap with real API calls) ----------
-const initialOrders = [
-    { id: "HF-10432", date: "12 Jun 2026", items: "Rose Attar 10ml, Oud Musk 25ml", total: "₹2,340", status: "Delivered" },
-    { id: "HF-10391", date: "28 May 2026", items: "Sandal Woody 50ml", total: "₹1,890", status: "Delivered" },
-    { id: "HF-10288", date: "03 May 2026", items: "Citrus Bloom 10ml", total: "₹640", status: "Cancelled" },
+const TABS = [
+    { id: "profile", label: "Profile", icon: FiUser },
+    { id: "addresses", label: "Addresses", icon: FiMapPin },
+    { id: "wishlist", label: "Wishlist", icon: FiHeart },
+    { id: "security", label: "Security", icon: FiLock },
+    { id: "preferences", label: "Notifications", icon: FiBell },
+    { id: "help", label: "Help", icon: FiHelpCircle },
 ];
 
-const initialAddresses = [
-    { id: 1, label: "Home", line: "14 Patwar Bagan Lane, Kolkata, WB 700005", isDefault: true },
-    { id: 2, label: "Office", line: "Park Street, Kolkata, WB 700016", isDefault: false },
-];
+const initialsOf = (name = "", email = "") =>
+    (name.trim().split(/\s+/).map((p) => p[0]).slice(0, 2).join("") || email[0] || "H").toUpperCase();
 
-// ---------- Reusable accordion row ----------
-function SettingRow({ icon, label, isOpen, onToggle, children }) {
+export default function Settingspage() {
+    const { API_URL, token } = useContext(Context);
+    const [params, setParams] = useSearchParams();
+    const tab = TABS.some((t) => t.id === params.get("tab")) ? params.get("tab") : "profile";
+
+    const [me, setMe] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
+    const auth = useMemo(() => ({ headers: { Authorization: `Bearer ${token}` } }), [token]);
+
+    const loadMe = useCallback(async () => {
+        setError("");
+        try {
+            const res = await axios.get(`${API_URL}/account/me`, auth);
+            setMe(res.data);
+        } catch (err) {
+            setError(err.response?.data?.message || "We couldn't load your account. Please try again.");
+        } finally {
+            setLoading(false);
+        }
+    }, [API_URL, auth]);
+
+    useEffect(() => {
+        document.title = "Account settings | Humi's Fragrance";
+        loadMe();
+    }, [loadMe]);
+
+    // These are handed to child sections that use them as effect dependencies, so they must keep
+    // the same identity between renders (a new function each render would re-trigger their fetches forever).
+    const patchMe = useCallback((partial) => setMe((prev) => ({ ...prev, ...partial })), []);
+    const setStat = useCallback((key, value) => setMe((prev) => ({ ...prev, stats: { ...prev.stats, [key]: value } })), []);
+    const setAddressCount = useCallback((n) => setStat("addresses", n), [setStat]);
+    const setWishlistCount = useCallback((n) => setStat("wishlist", n), [setStat]);
+    const go = (id) => setParams({ tab: id }, { replace: true });
+
+    if (loading) {
+        return (
+            <div className="st">
+                <div className="st-skel" aria-busy="true"><div className="st-skel__hero" /><div className="st-skel__body" /></div>
+            </div>
+        );
+    }
+
+    if (error || !me) {
+        return (
+            <div className="st">
+                <div className="st-card st-error">
+                    <FiAlertTriangle size={28} />
+                    <p>{error || "Something went wrong."}</p>
+                    <button className="st-btn st-btn--primary" onClick={() => { setLoading(true); loadMe(); }}>Try again</button>
+                </div>
+            </div>
+        );
+    }
+
+    const fullName = [me.profile.firstName, me.profile.lastName].filter(Boolean).join(" ");
+    const memberSince = new Date(me.user.createdAt).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+
     return (
-        <div className="setting-row">
-            <button
-                type="button"
-                className="setting-row-header"
-                onClick={onToggle}
-                aria-expanded={isOpen}
-            >
-                <span className="setting-row-label">
-                    <span className="setting-row-icon">{icon}</span>
-                    {label}
+        <div className="st">
+            {/* ---------------- header ---------------- */}
+            <header className="st-hero">
+                <span className="st-avatar st-avatar--lg">
+                    {me.profile.avatarUrl ? <img src={me.profile.avatarUrl} alt="" /> : initialsOf(fullName, me.user.email)}
                 </span>
-                <FiChevronDown className={`chevron${isOpen ? " chevron-open" : ""}`} />
-            </button>
-            <div className={`setting-row-panel${isOpen ? " open" : ""}`}>
-                <div className="setting-row-panel-inner">{children}</div>
+                <div className="st-hero__text">
+                    <h1>{fullName || "Your account"}</h1>
+                    <p>{me.user.email}</p>
+                    <small>Member since {memberSince}</small>
+                </div>
+                <ul className="st-stats">
+                    <li><Link to="/orders"><b>{me.stats.orders}</b><span>Orders</span></Link></li>
+                    <li><button type="button" onClick={() => go("addresses")}><b>{me.stats.addresses}</b><span>Addresses</span></button></li>
+                    <li><button type="button" onClick={() => go("wishlist")}><b>{me.stats.wishlist}</b><span>Wishlist</span></button></li>
+                </ul>
+            </header>
+
+            <div className="st-layout">
+                {/* ---------------- tabs: sidebar on desktop, scrollable pills on phones ---------------- */}
+                <nav className="st-nav" aria-label="Account sections">
+                    <div className="st-nav__scroll" role="tablist">
+                        {TABS.map(({ id, label, icon: Icon }) => (
+                            <button
+                                key={id}
+                                role="tab"
+                                aria-selected={tab === id}
+                                className={`st-tab${tab === id ? " is-active" : ""}`}
+                                onClick={() => go(id)}
+                                ref={(el) => tab === id && el?.scrollIntoView?.({ inline: "center", block: "nearest" })}
+                            >
+                                <Icon /> <span>{label}</span>
+                                {id === "wishlist" && me.stats.wishlist > 0 && <em>{me.stats.wishlist}</em>}
+                            </button>
+                        ))}
+                    </div>
+                </nav>
+
+                <main className="st-panel" role="tabpanel">
+                    {tab === "profile" && <ProfileSection me={me} auth={auth} api={API_URL} patchMe={patchMe} />}
+                    {tab === "addresses" && <AddressSection auth={auth} api={API_URL} setCount={setAddressCount} />}
+                    {tab === "wishlist" && <WishlistSection auth={auth} api={API_URL} setCount={setWishlistCount} />}
+                    {tab === "security" && <SecuritySection auth={auth} api={API_URL} />}
+                    {tab === "preferences" && <PreferencesSection me={me} auth={auth} api={API_URL} patchMe={patchMe} />}
+                    {tab === "help" && <HelpSection />}
+                </main>
             </div>
         </div>
     );
 }
 
-export default function Settingspage() {
-    // ----- profile -----
-    const [avatar, setAvatar] = useState(
-        "https://images.unsplash.com/photo-1580489944761-15a19d654956?w=300&h=300&fit=crop&crop=faces"
+/* ============================================================
+   Shared bits
+   ============================================================ */
+
+function SectionHead({ title, text, action }) {
+    return (
+        <div className="st-head">
+            <div>
+                <h2>{title}</h2>
+                {text && <p>{text}</p>}
+            </div>
+            {action}
+        </div>
     );
+}
 
-    // url fron context
-    const { API_URL } = useContext(Context)
+function Field({ label, error, hint, full, children }) {
+    return (
+        <label className={`st-field${full ? " st-field--full" : ""}${error ? " has-error" : ""}`}>
+            <span>{label}</span>
+            {children}
+            {hint && !error && <small>{hint}</small>}
+            {error && <em role="alert">{error}</em>}
+        </label>
+    );
+}
 
+const errMsg = (err, fallback) => err.response?.data?.message || fallback;
 
-    const fileInputRef = useRef(null);
+/* ============================================================
+   Profile
+   ============================================================ */
 
-
-    const [editingProfile, setEditingProfile] = useState(false);
-    const [profileImage, setProfileImage] = useState(null)
-    const [previewImage, setPreviewImage] = useState("")
-
-    const [getProfile, setGetProfile] = useState([])
-    const [profile, setProfile] = useState({
-        name: "",
-        memberSince: "",
-        tier: "",
-        email: "",
-        phone: "",
-        dob: "",
-        profileImage: "",
-        gender: ""
+function ProfileSection({ me, auth, api, patchMe }) {
+    const base = me.profile;
+    const [form, setForm] = useState({
+        firstName: base.firstName,
+        lastName: base.lastName,
+        phone: base.phone,
+        dob: base.dob,
+        gender: base.gender,
     });
+    const [avatarFile, setAvatarFile] = useState(null);
+    const [avatarPreview, setAvatarPreview] = useState("");
+    const [removeAvatar, setRemoveAvatar] = useState(false);
+    const [errors, setErrors] = useState({});
+    const [saving, setSaving] = useState(false);
+    const fileRef = useRef(null);
 
+    useEffect(() => () => avatarPreview && URL.revokeObjectURL(avatarPreview), [avatarPreview]);
 
+    const dirty =
+        Object.keys(form).some((k) => form[k] !== base[k]) || !!avatarFile || removeAvatar;
 
-    // submit 
-    const updateProfile = async (profile, imageFile) => {
-        try {
-            const formData = new FormData();
+    const shownAvatar = removeAvatar ? "" : avatarPreview || base.avatarUrl;
+    const name = [form.firstName, form.lastName].filter(Boolean).join(" ");
 
-            formData.append("firstName", profile.name);
-            formData.append("phone", profile.phone);
-            formData.append("dob", profile.dob);
-            formData.append("gender", profile.gender);
-            formData.append("tier", profile.tier);
-            formData.append("email", profile.email)
-
-            // only append if user selected a new image
-            if (profileImage) {
-                formData.append("profileImage", profileImage);
-            }
-
-            const token = localStorage.getItem("token"); // adjust to how you store it
-
-            const response = axios.post(`${URL}/profile/updateprofile`, {
-                Headers: {
-                    Authorization: `Bearer ${token}`
-
-                },
-                formData
-            })
-
-            const data = await response.json();
-
-            if (!data.success) {
-                console.error(data.message);
-                return null;
-            }
-
-            return data.data; // updated user object
-
-        } catch (error) {
-            console.error("Update profile failed:", error);
-            return null;
-        }
+    const set = (e) => {
+        setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
+        setErrors((er) => ({ ...er, [e.target.name]: undefined }));
     };
 
-    // post data
-
-
-
-
-    const postProfile = async () => {
-        try {
-            const formData = new FormData();
-
-            formData.append("firstName", profile.name);
-            formData.append("phone", profile.phone);
-            formData.append("dob", profile.dob);
-            formData.append("gender", profile.gender);
-            formData.append("tier", profile.tier);
-            formData.append("email", profile.email)
-
-
-            if (profileImage) {
-                formData.append("avatarUrl", profileImage);
-            }
-
-            const token = localStorage.getItem("token"); // adjust to how you store it
-
-            const response = await axios.post(`${API_URL}/profile/createprofile`, formData, {
-                headers: {
-                    Authorization: `Bearer ${token}`
-                    // no Content-Type — axios sets multipart boundary automatically
-                }
-            });
-
-            if (!response.data.success) {
-                console.error(response.data.message);
-                return null;
-            }
-
-            return response.data.data; // saved user object 
-
-        } catch (error) {
-            console.error("Post profile failed:", error.response?.data?.message || error.message);
-            return null;
-        }
-    };
-
-
-    // get all profile data 
-    const fetchMyProfile = async () => {
-        try {
-            const token = localStorage.getItem("token");
-
-            const response = await axios.get("http://localhost:5000/api/profile/getprofile", {
-                headers: {
-                    Authorization: `Bearer ${token}`
-                }
-            });
-
-            if (!response.data.success) {
-                console.error(response.data.message);
-                return null;
-            }
-
-            return response.data.data; // the profile object you showed above
-
-        } catch (error) {
-            console.error("Fetch profile failed:", error.response?.data?.message || error.message);
-            return null;
-        }
-    };
-
-
-    useEffect(() => {
-        const loadProfile = async () => {
-            const data = await fetchMyProfile();
-            if (data) {
-                setProfile({
-                    name: data.firstName,
-                    memberSince: data.createdAt,
-                    tier: data.tier || "",
-                    email: data.email,
-                    phone: data.phone,
-                    dob: data.dob?.split("T")[0], // format for <input type="date">
-                    profileImage: data.avatarUrl,
-                    gender: data.gender
-                });
-            }
-        };
-
-        loadProfile();
-    }, [])
-
-
-
-
-    //profile handler to handle inputs of personal data
-    const Handlerprofile = (e) => {
-        setProfile({ ...profile, [e.target.name]: e.target.value })
-    }
-
-    const [profileDraft, setProfileDraft] = useState(profile);
-
-
-
-    const openGallery = () => fileInputRef.current?.click();
-    // profile image in profileimage
-    const handleAvatarChange = (e) => {
-        const file = e.target.files[0];
+    const pickFile = (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = "";
         if (!file) return;
-
-        setProfileImage(file);
-        setPreviewImage(URL.createObjectURL(file)); // instant local preview
-
-        /*  const updated = await uploadProfileImage(file);
-          if (updated) {
-              setPreviewImage(updated.profileImage); // switch to real Cloudinary URL once uploaded
-          }*/
+        if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return toast.error("Choose a JPG, PNG or WebP image.");
+        if (file.size > 4 * 1024 * 1024) return toast.error("Photo must be under 4 MB.");
+        setAvatarFile(file);
+        setRemoveAvatar(false);
+        setAvatarPreview(URL.createObjectURL(file));
     };
 
-    const saveProfile = () => {
-        setProfile(profileDraft);
-        setEditingProfile(false);
+    const validate = () => {
+        const next = {};
+        if (!form.firstName.trim()) next.firstName = "Please enter your first name.";
+        if (form.phone.trim() && !/^[0-9+\-\s]{7,15}$/.test(form.phone.trim())) next.phone = "That phone number doesn't look right.";
+        if (form.dob && new Date(form.dob) > new Date()) next.dob = "Date of birth can't be in the future.";
+        setErrors(next);
+        return Object.keys(next).length === 0;
     };
 
-    // ----- accordion open state -----
-    const [openSection, setOpenSection] = useState(null);
-    const toggleSection = (key) => setOpenSection((prev) => (prev === key ? null : key));
-
-    // ----- security -----
-    const [pwForm, setPwForm] = useState({ current: "", next: "", confirm: "" });
-    const [showPw, setShowPw] = useState({ current: false, next: false, confirm: false });
-    const [pwError, setPwError] = useState("");
-
-    const submitPasswordChange = (e) => {
+    const save = async (e) => {
         e.preventDefault();
-        if (!pwForm.current || !pwForm.next) {
-            setPwError("Enter your current and new password");
-            return;
-        }
-        if (pwForm.next.length < 8) {
-            setPwError("New password should be at least 8 characters");
-            return;
-        }
-        if (pwForm.next !== pwForm.confirm) {
-            setPwError("New password and confirmation don't match");
-            return;
-        }
-        setPwError("");
-        // TODO: call backend change-password endpoint
-        setPwForm({ current: "", next: "", confirm: "" });
-        alert("Password updated");
-    };
-
-    // ----- addresses -----
-    const [addresses, setAddresses] = useState({
-        fullName: "",
-        phone: "",
-        addressLine1: "",
-        city: "",
-        state: "",
-        postalCode: "",
-        country: ""
-
-    });
-
-    const Addaddress = async () => {
+        if (!validate()) return;
+        setSaving(true);
         try {
-            const token = localStorage.getItem("token");
+            const body = new FormData();
+            Object.entries(form).forEach(([k, v]) => body.append(k, v ?? ""));
+            if (avatarFile) body.append("avatar", avatarFile);
+            if (removeAvatar) body.append("removeAvatar", "true");
 
-            const response = await axios.post(
-                `${API_URL}/personal/address/addtoaddress`,
-                addresses,
-                {
-                    headers: {
-                        Authorization: `Bearer ${token}`
-                    }
-                }
-            );
-
-            if (response.data.success) {
-                toast.success("Address added");
-                setAddresses({
-                    fullName: "",
-                    phone: "",
-                    addressLine1: "",
-                    city: "",
-                    state: "",
-                    postalCode: "",
-                    country: ""
-
-                });
-                getAddress();
-
-            }
-        } catch (error) {
-            toast.error(error.response?.data?.message || "Failed to add address");
+            const res = await axios.put(`${api}/account/profile`, body, auth);
+            patchMe({ profile: res.data.profile });
+            setAvatarFile(null);
+            setAvatarPreview("");
+            setRemoveAvatar(false);
+            toast.success("Profile updated");
+        } catch (err) {
+            toast.error(errMsg(err, "Couldn't save your profile"));
+        } finally {
+            setSaving(false);
         }
     };
 
-
-
-
-
-    {/*========================================================= get address data */ }
-
-
-
-    const [address, setAddress] = useState([]); // array now
-
-
-
-
-    const getAddress = async () => {
-        try {
-            const token = localStorage.getItem("token");
-            // 1 — confirm token exists
-
-            const response = await axios.get(
-                `${API_URL}/personal/address/getaddress`,
-                {
-                    headers: {
-                        Authorization: `Bearer ${token}`
-                    }
-                }
-            );
-            // 2 — see exactly what backend sent
-
-            if (!response.data.success) {
-                console.error(response.data.message);
-                return [];
-            }
-
-            return response.data.data;
-
-        } catch (error) {
-            console.log("Error caught:", error.response?.data || error.message); // 3 — see if it's even reaching backend
-            return [];
-        }
+    const reset = () => {
+        setForm({ firstName: base.firstName, lastName: base.lastName, phone: base.phone, dob: base.dob, gender: base.gender });
+        setAvatarFile(null);
+        setAvatarPreview("");
+        setRemoveAvatar(false);
+        setErrors({});
     };
-
-    useEffect(() => {
-        const loadAddress = async () => {
-            const data = await getAddress();
-            setAddress(data);
-        };
-        loadAddress();
-    }, []);
-
-    // ...
-    {/*=============================================delete address function======================*/ }
-    const removeAddress = async (addressId) => {
-        try {
-            const token = localStorage.getItem("token");
-
-            const response = await axios.delete(
-                `${API_URL}/personal/address/deleteaddress/${addressId}`,
-                {
-                    headers: {
-                        Authorization: `Bearer ${token}`
-                    }
-                }
-            );
-
-            if (response.data.success) {
-                toast.success("Address deleted");
-                setAddress((prev) => prev.filter((a) => a._id !== addressId)); // remove from UI without refetching
-            }
-
-        } catch (error) {
-            toast.error(error.response?.data?.message || "Failed to delete address");
-        }
-    };
-
-
-    const HandleAddress = (e) => {
-        setAddresses({ ...addresses, [e.target.name]: e.target.value })
-    }
-
-
-
-    const makeDefault = (id) => {
-        setAddresses((prev) => prev.map((a) => ({ ...a, isDefault: a.id === id })));
-    };
-
-    // ----- order tracking -----
-    const [trackId, setTrackId] = useState("");
-    const [trackResult, setTrackResult] = useState(null);
-
-    const handleTrack = (e) => {
-        e.preventDefault();
-        if (!trackId.trim()) return;
-        setTrackResult({
-            id: trackId.trim(),
-            steps: [
-                { label: "Order confirmed", done: true },
-                { label: "Packed", done: true },
-                { label: "Shipped", done: true },
-                { label: "Out for delivery", done: false },
-                { label: "Delivered", done: false },
-            ],
-        });
-    };
-
-    // ----- returns -----
-    const [returnOrderId, setReturnOrderId] = useState("");
-    const [returnReason, setReturnReason] = useState("");
-    const [returnSubmitted, setReturnSubmitted] = useState(false);
-
-    const submitReturn = (e) => {
-        e.preventDefault();
-        if (!returnOrderId.trim() || !returnReason.trim()) return;
-        setReturnSubmitted(true);
-        setReturnOrderId("");
-        setReturnReason("");
-    };
-
-    // ----- preferences -----
-    const [pushNotif, setPushNotif] = useState(true);
-    const [emailMarketing, setEmailMarketing] = useState(false);
-    const [language, setLanguage] = useState("English (US)");
-    const [currency, setCurrency] = useState("INR (₹)");
 
     return (
-        <div className="settings-page">
-            {/* ---------- Profile header ---------- */}
-            <section className="profile-header">
-                <div className="avatar-wrap">
-                    <button
-                        type="button"
-                        className="avatar-btn"
-                        onClick={openGallery}
-                        aria-label="Change profile photo"
-                    >
-                        <img src={profile.profileImage} alt="Profile" className="avatar-img" />
-                        <span className="avatar-edit-badge">
-                            <FiEdit2 size={12} />
-                        </span>
+        <form className="st-card" onSubmit={save} noValidate>
+            <SectionHead title="Personal details" text="This information is used for your orders and delivery updates." />
+
+            <div className="st-photo">
+                <span className="st-avatar st-avatar--xl">
+                    {shownAvatar ? <img src={shownAvatar} alt="Your profile photo" /> : initialsOf(name, me.user.email)}
+                </span>
+                <div className="st-photo__actions">
+                    <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={pickFile} hidden />
+                    <button type="button" className="st-btn" onClick={() => fileRef.current?.click()}>
+                        <FiCamera /> {shownAvatar ? "Change photo" : "Upload photo"}
                     </button>
-                    <input
-                        type="file"
-                        accept="image/*"
-                        ref={fileInputRef}
-                        onChange={handleAvatarChange}
-                        hidden
-                    />
-                </div>
-
-                <div className="profile-info">
-                    <h1 className="profile-name">{profile.name}</h1>
-                    <p className="profile-meta">
-                        Member since {profile.memberSince} &bull; {profile.tier}
-                    </p>
-
-                    <div className="profile-actions">
-                        <button
-                            type="button"
-                            className="btn btn-primary"
-                            onClick={() => {
-                                setProfileDraft(profile);
-                                setEditingProfile((v) => !v);
-                            }}
-                        >
-                            {editingProfile ? "Close" : "Edit Profile"}
+                    {shownAvatar && (
+                        <button type="button" className="st-btn st-btn--ghost" onClick={() => { setRemoveAvatar(true); setAvatarFile(null); setAvatarPreview(""); }}>
+                            Remove
                         </button>
-                        <button type="button" className="btn btn-outline">
-                            View Rewards
-                        </button>
-                    </div>
-                </div>
-            </section>
-
-            {editingProfile && (
-                <section className="edit-profile-card">
-                    <div className="field">
-                        <label>Full name</label>
-                        <input
-                            name="name"
-                            value={profile.name}
-                            onChange={Handlerprofile}
-                        />
-                    </div>
-                    <div className="field">
-                        <label>Email</label>
-                        <input
-                            name="email"
-                            value={profile.email}
-                            onChange={Handlerprofile}
-                        />
-                    </div>
-                    <div className="field">
-                        <label>Phone</label>
-                        <input
-                            name="phone"
-                            value={profile.phone}
-                            onChange={Handlerprofile}
-                        />
-                    </div>
-                    <div className="dateofbirt">
-                        <label htmlFor="">Date Of Birth</label>
-                        <input
-                            type="date"
-                            name="dob"
-                            placeholder="date of birth"
-                            value={profile.dob}
-                            onChange={Handlerprofile} />
-                    </div>
-                    <div className="genders">
-                        <select name="gender" onChange={Handlerprofile} id="">
-                            <label htmlFor="">Gender</label>
-                            <option value="option">Option</option>
-                            <option value="male">Male</option>
-                            <option value="female">Female</option>
-                        </select>
-                    </div>
-                    <button type="button" className="btn btn-primary" onClick={postProfile}>
-                        Save changes
-                    </button>
-                </section>
-            )}
-
-            {/* ---------- Two column layout ---------- */}
-            <div className="settings-columns">
-                {/* LEFT COLUMN */}
-                <div className="settings-col">
-                    <div className="settings-group">
-                        <h2 className="group-title">
-                            <FiUser className="group-title-icon" /> Account Settings
-                        </h2>
-
-                        <SettingRow
-                            icon={<FiUser />}
-                            label="Personal Information"
-                            isOpen={openSection === "personal"}
-                            onToggle={() => toggleSection("personal")}
-                        >
-                            <div className="info-grid">
-                                <div>
-                                    <span className="info-label">Full name</span>
-                                    <span className="info-value">{profile.name}</span>
-                                </div>
-                                <div>
-                                    <span className="info-label">Email</span>
-                                    <span className="info-value">{profile.email}</span>
-                                </div>
-                                <div>
-                                    <span className="info-label">Phone</span>
-                                    <span className="info-value">{profile.phone}</span>
-                                </div>
-                                <div>
-                                    <span className="info-label">Date of birth</span>
-                                    <span className="info-value">{profile.dob}</span>
-                                </div>
-                            </div>
-                            <button
-                                type="button"
-                                className="btn btn-outline btn-sm"
-                                onClick={() => {
-                                    setProfileDraft(profile);
-                                    setEditingProfile(true);
-                                }}
-                            >
-                                Edit details
-                            </button>
-                        </SettingRow>
-
-                        <SettingRow
-                            icon={<FiLock />}
-                            label="Security & Password"
-                            isOpen={openSection === "security"}
-                            onToggle={() => toggleSection("security")}
-                        >
-                            <form className="stacked-form" onSubmit={submitPasswordChange}>
-                                {["current", "next", "confirm"].map((key) => (
-                                    <div className="field password-field" key={key}>
-                                        <label>
-                                            {key === "current"
-                                                ? "Current password"
-                                                : key === "next"
-                                                    ? "New password"
-                                                    : "Confirm new password"}
-                                        </label>
-                                        <div className="password-input-wrap">
-                                            <input
-                                                type={showPw[key] ? "text" : "password"}
-                                                value={pwForm[key]}
-                                                onChange={(e) =>
-                                                    setPwForm({ ...pwForm, [key]: e.target.value })
-                                                }
-                                            />
-                                            <button
-                                                type="button"
-                                                className="eye-btn"
-                                                onClick={() =>
-                                                    setShowPw({ ...showPw, [key]: !showPw[key] })
-                                                }
-                                            >
-                                                {showPw[key] ? <FiEyeOff /> : <FiEye />}
-                                            </button>
-                                        </div>
-                                    </div>
-                                ))}
-                                {pwError && <p className="field-error">{pwError}</p>}
-                                <button type="submit" className="btn btn-primary btn-sm">
-                                    Update password
-                                </button>
-                            </form>
-                        </SettingRow>
-
-                        <SettingRow
-                            icon={<FiMapPin />}
-                            label="Saved Addresses"
-                            isOpen={openSection === "addresses"}
-                            onToggle={() => toggleSection("addresses")}
-                        >
-                            <ul className="address-list">
-                                {address.map((a) => (
-                                    <li key={a._id} className="address-item">
-                                        <div>
-                                            <span className="address-label">
-                                                {a.label}
-                                                {a.isDefault && <span className="pill">Default</span>}
-                                            </span>
-                                            <span className="address-line">
-                                                {a.addressLine1}, {a.city}, {a.state} {a.postalCode}
-                                            </span>
-                                        </div>
-                                        <div className="address-actions">
-                                            {!a.isDefault && (
-                                                <button
-                                                    type="button"
-                                                    className="text-btn"
-                                                    onClick={() => makeDefault(a._id)}
-                                                >
-                                                    Make default
-                                                </button>
-                                            )}
-                                            <button
-                                                type="button"
-                                                className="icon-only-btn"
-                                                onClick={() => removeAddress(a._id)}
-                                                aria-label="Remove address"
-                                            >
-                                                <FiTrash2 />
-                                            </button>
-                                        </div>
-                                    </li>
-                                ))}
-                            </ul>
-                            <div className="add-address-row">
-                                <input
-                                    placeholder="Fullname"
-                                    value={addresses.fullName}
-                                    name="fullName"
-                                    onChange={HandleAddress}
-                                />
-                                <input type="phone" value={addresses.phone} name="phone" id="" placeholder=" Phone Number" onChange={HandleAddress} />
-                                <input type="text" value={addresses.addressLine1} name="addressLine1" placeholder="Addres Line 1" onChange={HandleAddress} />
-                                <input type="text" name="city" value={addresses.city} placeholder="City" onChange={HandleAddress} />
-                                <input type="text" name="state" value={addresses.state} placeholder="state" onChange={HandleAddress} />
-                                <input type="Number" name="postalCode" value={addresses.postalCode} placeholder="postalCode" onChange={HandleAddress} />
-                                <input type="text" name="country" value={addresses.country} placeholder="Country" onChange={HandleAddress} />
-
-                                <button type="button" className="btn btn-primary btn-sm" onClick={Addaddress} >
-                                    <FiPlus /> Add
-                                </button>
-                            </div>
-                        </SettingRow>
-                    </div>
-
-                    <div className="settings-group">
-                        <h2 className="group-title">
-                            <FiPackage className="group-title-icon" /> Order Management
-                        </h2>
-
-                        <SettingRow
-                            icon={<FiClock />}
-                            label="Order History"
-                            isOpen={openSection === "orderHistory"}
-                            onToggle={() => toggleSection("orderHistory")}
-                        >
-                            <ul className="order-list">
-                                {initialOrders.map((o) => (
-                                    <li key={o.id} className="order-item">
-                                        <div>
-                                            <span className="order-id">{o.id}</span>
-                                            <span className="order-date">{o.date}</span>
-                                            <span className="order-items">{o.items}</span>
-                                        </div>
-                                        <div className="order-right">
-                                            <span className="order-total">{o.total}</span>
-                                            <span className={`status-pill status-${o.status.toLowerCase()}`}>
-                                                {o.status}
-                                            </span>
-                                        </div>
-                                    </li>
-                                ))}
-                            </ul>
-                        </SettingRow>
-
-                        <SettingRow
-                            icon={<FiTruck />}
-                            label="Track My Package"
-                            isOpen={openSection === "track"}
-                            onToggle={() => toggleSection("track")}
-                        >
-                            <form className="track-form" onSubmit={handleTrack}>
-                                <input
-                                    placeholder="Enter order ID e.g. HF-10432"
-                                    value={trackId}
-                                    onChange={(e) => setTrackId(e.target.value)}
-                                />
-                                <button type="submit" className="btn btn-primary btn-sm">
-                                    Track
-                                </button>
-                            </form>
-
-                            {trackResult && (
-                                <div className="track-timeline">
-                                    <p className="track-heading">Order {trackResult.id}</p>
-                                    {trackResult.steps.map((s, i) => (
-                                        <div className="track-step" key={i}>
-                                            <span className={`track-dot${s.done ? " done" : ""}`} />
-                                            <span className={s.done ? "" : "track-step-pending"}>
-                                                {s.label}
-                                            </span>
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
-                        </SettingRow>
-
-                        <SettingRow
-                            icon={<FiPackage />}
-                            label="Returns & Exchanges"
-                            isOpen={openSection === "returns"}
-                            onToggle={() => toggleSection("returns")}
-                        >
-                            {returnSubmitted && (
-                                <p className="success-note">
-                                    Return request submitted. We'll email you the next steps.
-                                </p>
-                            )}
-                            <form className="stacked-form" onSubmit={submitReturn}>
-                                <div className="field">
-                                    <label>Order ID</label>
-                                    <input
-                                        placeholder="e.g. HF-10432"
-                                        value={returnOrderId}
-                                        onChange={(e) => setReturnOrderId(e.target.value)}
-                                    />
-                                </div>
-                                <div className="field">
-                                    <label>Reason for return</label>
-                                    <textarea
-                                        rows={3}
-                                        placeholder="Tell us what happened"
-                                        value={returnReason}
-                                        onChange={(e) => setReturnReason(e.target.value)}
-                                    />
-                                </div>
-                                <button type="submit" className="btn btn-primary btn-sm">
-                                    Submit return request
-                                </button>
-                            </form>
-                        </SettingRow>
-                    </div>
-                </div>
-
-                {/* RIGHT COLUMN */}
-                <div className="settings-col">
-                    <div className="settings-group">
-                        <h2 className="group-title">Preferences</h2>
-
-                        <div className="pref-row">
-                            <span className="pref-label">
-                                <FiBell className="group-title-icon" /> Push Notifications
-                            </span>
-                            <button
-                                type="button"
-                                className={`toggle${pushNotif ? " toggle-on" : ""}`}
-                                onClick={() => setPushNotif((v) => !v)}
-                                aria-pressed={pushNotif}
-                            >
-                                <span className="toggle-knob" />
-                            </button>
-                        </div>
-
-                        <div className="pref-row">
-                            <span className="pref-label">
-                                <FiMail className="group-title-icon" /> Email Marketing
-                            </span>
-                            <button
-                                type="button"
-                                className={`toggle${emailMarketing ? " toggle-on" : ""}`}
-                                onClick={() => setEmailMarketing((v) => !v)}
-                                aria-pressed={emailMarketing}
-                            >
-                                <span className="toggle-knob" />
-                            </button>
-                        </div>
-
-                        <div className="pref-row">
-                            <span className="pref-label">
-                                <FiGlobe className="group-title-icon" /> Language
-                            </span>
-                            <select value={language} onChange={(e) => setLanguage(e.target.value)}>
-                                <option>English (US)</option>
-                                <option>Hindi</option>
-                                <option>Bengali</option>
-                            </select>
-                        </div>
-
-                        <div className="pref-row">
-                            <span className="pref-label">
-                                <FiCreditCard className="group-title-icon" /> Currency
-                            </span>
-                            <select value={currency} onChange={(e) => setCurrency(e.target.value)}>
-                                <option>INR (₹)</option>
-                                <option>USD ($)</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div className="settings-group">
-                        <h2 className="group-title">Support &amp; Legal</h2>
-
-                        <SettingRow
-                            icon={<FiHelpCircle />}
-                            label="Help Center"
-                            isOpen={openSection === "help"}
-                            onToggle={() => toggleSection("help")}
-                        >
-                            <p className="static-text">
-                                Browse FAQs on orders, shipping, and fragrance care, or reach out
-                                to our concierge team below for anything else.
-                            </p>
-                        </SettingRow>
-
-                        <SettingRow
-                            icon={<FiShield />}
-                            label="Privacy Policy"
-                            isOpen={openSection === "privacy"}
-                            onToggle={() => toggleSection("privacy")}
-                        >
-                            <p className="static-text">
-                                We collect only what's needed to fulfil your orders and improve
-                                your experience. Your data is never sold to third parties.
-                            </p>
-                        </SettingRow>
-
-                        <SettingRow
-                            icon={<FiFileText />}
-                            label="Terms of Service"
-                            isOpen={openSection === "terms"}
-                            onToggle={() => toggleSection("terms")}
-                        >
-                            <p className="static-text">
-                                By using Humi's Fragrance, you agree to our order, return, and
-                                delivery terms outlined in full on our policies page.
-                            </p>
-                        </SettingRow>
-                    </div>
-
-                    <button
-                        type="button"
-                        className="concierge-btn"
-                        onClick={() => alert("Connecting you to concierge...")}
-                    >
-                        <FiHeadphones /> Contact Concierge
-                    </button>
+                    )}
+                    <small>JPG, PNG or WebP · up to 4 MB</small>
                 </div>
             </div>
+
+            <div className="st-grid">
+                <Field label="First name" error={errors.firstName}>
+                    <input name="firstName" value={form.firstName} onChange={set} autoComplete="given-name" maxLength={60} />
+                </Field>
+                <Field label="Last name">
+                    <input name="lastName" value={form.lastName} onChange={set} autoComplete="family-name" maxLength={60} />
+                </Field>
+                <Field label="Email" hint="Your login email can't be changed here." full>
+                    <input value={me.user.email} readOnly disabled />
+                </Field>
+                <Field label="Mobile number" error={errors.phone}>
+                    <input name="phone" type="tel" inputMode="tel" value={form.phone} onChange={set} autoComplete="tel" placeholder="98765 43210" />
+                </Field>
+                <Field label="Date of birth" error={errors.dob}>
+                    <input name="dob" type="date" value={form.dob} onChange={set} max={new Date().toISOString().slice(0, 10)} autoComplete="bday" />
+                </Field>
+                <div className="st-field st-field--full">
+                    <span>Gender</span>
+                    <div className="st-seg" role="radiogroup" aria-label="Gender">
+                        {[["female", "Female"], ["male", "Male"], ["other", "Other"], ["", "Prefer not to say"]].map(([v, l]) => (
+                            <label key={l} className={form.gender === v ? "is-on" : ""}>
+                                <input type="radio" name="gender" value={v} checked={form.gender === v} onChange={set} />
+                                {l}
+                            </label>
+                        ))}
+                    </div>
+                </div>
+            </div>
+
+            <div className="st-actions">
+                {dirty && <button type="button" className="st-btn st-btn--ghost" onClick={reset} disabled={saving}>Discard</button>}
+                <button type="submit" className="st-btn st-btn--primary" disabled={!dirty || saving}>
+                    {saving ? <><FiLoader className="st-spin" /> Saving…</> : "Save changes"}
+                </button>
+            </div>
+        </form>
+    );
+}
+
+/* ============================================================
+   Addresses
+   ============================================================ */
+
+function AddressSection({ auth, api, setCount }) {
+    const [list, setList] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [editing, setEditing] = useState(null); // null | "new" | address
+    const [form, setForm] = useState(EMPTY_ADDRESS);
+    const [errors, setErrors] = useState({});
+    const [saving, setSaving] = useState(false);
+    const [confirmId, setConfirmId] = useState(null);
+    const [busyId, setBusyId] = useState(null);
+
+    const load = useCallback(async () => {
+        try {
+            const res = await axios.get(`${api}/personal/address/getaddress`, auth);
+            const items = (res.data.data || []).sort((a, b) => Number(b.isDefault) - Number(a.isDefault));
+            setList(items);
+            setCount(items.length);
+        } catch (err) {
+            toast.error(errMsg(err, "Couldn't load your addresses"));
+        } finally {
+            setLoading(false);
+        }
+    }, [api, auth, setCount]);
+
+    useEffect(() => {
+        load();
+    }, [load]);
+
+    const openNew = () => {
+        setForm({ ...EMPTY_ADDRESS, isDefault: list.length === 0 });
+        setErrors({});
+        setEditing("new");
+    };
+    const openEdit = (a) => {
+        setForm({
+            label: a.label || "Home", fullName: a.fullName, phone: a.phone, addressLine1: a.addressLine1,
+            city: a.city, state: a.state, postalCode: a.postalCode, country: a.country || "India", isDefault: a.isDefault,
+        });
+        setErrors({});
+        setEditing(a);
+    };
+    const set = (e) => {
+        const { name, value, type, checked } = e.target;
+        setForm((f) => ({ ...f, [name]: type === "checkbox" ? checked : value }));
+        setErrors((er) => ({ ...er, [name]: undefined }));
+    };
+
+    const save = async (e) => {
+        e.preventDefault();
+        const problems = validateAddress(form);
+        setErrors(problems);
+        if (Object.keys(problems).length) return;
+        setSaving(true);
+        try {
+            const body = { ...form, phone: cleanPhone(form.phone) };
+            if (editing === "new") {
+                await axios.post(`${api}/personal/address/addtoaddress`, body, auth);
+                toast.success("Address added");
+            } else {
+                await axios.put(`${api}/personal/address/updateaddress/${editing._id}`, body, auth);
+                if (form.isDefault && !editing.isDefault) await axios.put(`${api}/personal/address/setdefault/${editing._id}`, {}, auth);
+                toast.success("Address updated");
+            }
+            setEditing(null);
+            await load();
+        } catch (err) {
+            toast.error(errMsg(err, "Couldn't save the address"));
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const makeDefault = async (a) => {
+        setBusyId(a._id);
+        try {
+            await axios.put(`${api}/personal/address/setdefault/${a._id}`, {}, auth);
+            toast.success("Default address updated");
+            await load();
+        } catch (err) {
+            toast.error(errMsg(err, "Couldn't update the default address"));
+        } finally {
+            setBusyId(null);
+        }
+    };
+
+    const remove = async (a) => {
+        setBusyId(a._id);
+        try {
+            await axios.delete(`${api}/personal/address/deleteaddress/${a._id}`, auth);
+            toast.success("Address deleted");
+            setConfirmId(null);
+            await load();
+        } catch (err) {
+            toast.error(errMsg(err, "Couldn't delete the address"));
+        } finally {
+            setBusyId(null);
+        }
+    };
+
+    return (
+        <section className="st-card">
+            <SectionHead
+                title="Saved addresses"
+                text="Choose one at checkout, or set a default to speed things up."
+                action={!editing && <button className="st-btn st-btn--primary" onClick={openNew}><FiPlus /> Add address</button>}
+            />
+
+            {loading ? (
+                <div className="st-list-skel"><div /><div /></div>
+            ) : (
+                <>
+                    {list.length === 0 && !editing && (
+                        <div className="st-empty">
+                            <FiMapPin size={30} />
+                            <p>You haven't saved an address yet.</p>
+                            <button className="st-btn st-btn--primary" onClick={openNew}><FiPlus /> Add your first address</button>
+                        </div>
+                    )}
+
+                    <ul className="st-addresses">
+                        {list.map((a) => (
+                            <li key={a._id} className={`st-address${a.isDefault ? " is-default" : ""}`}>
+                                <div className="st-address__top">
+                                    <b>{a.label || "Address"}</b>
+                                    {a.isDefault && <span className="st-pill">Default</span>}
+                                </div>
+                                <p><strong>{a.fullName}</strong></p>
+                                <p>{a.addressLine1}</p>
+                                <p>{a.city}, {a.state} {a.postalCode}</p>
+                                <p className="st-muted">{a.country} · {a.phone}</p>
+
+                                {confirmId === a._id ? (
+                                    <div className="st-confirm">
+                                        <span>Delete this address?</span>
+                                        <button className="st-btn st-btn--danger st-btn--sm" onClick={() => remove(a)} disabled={busyId === a._id}>Delete</button>
+                                        <button className="st-btn st-btn--sm" onClick={() => setConfirmId(null)}>Cancel</button>
+                                    </div>
+                                ) : (
+                                    <div className="st-address__actions">
+                                        <button className="st-btn st-btn--sm" onClick={() => openEdit(a)}><FiEdit2 /> Edit</button>
+                                        {!a.isDefault && (
+                                            <button className="st-btn st-btn--sm" onClick={() => makeDefault(a)} disabled={busyId === a._id}>Set as default</button>
+                                        )}
+                                        <button className="st-icon-btn" onClick={() => setConfirmId(a._id)} aria-label={`Delete ${a.label || "address"}`}><FiTrash2 /></button>
+                                    </div>
+                                )}
+                            </li>
+                        ))}
+                    </ul>
+
+                    {editing && (
+                        <form className="st-subform" onSubmit={save} noValidate>
+                            <h3>{editing === "new" ? "New address" : "Edit address"}</h3>
+                            <div className="st-seg st-seg--labels" role="radiogroup" aria-label="Address label">
+                                {["Home", "Office", "Other"].map((l) => (
+                                    <label key={l} className={form.label === l ? "is-on" : ""}>
+                                        <input type="radio" name="label" value={l} checked={form.label === l} onChange={set} />
+                                        {l}
+                                    </label>
+                                ))}
+                            </div>
+                            <div className="st-grid">
+                                <Field label="Full name" error={errors.fullName}><input name="fullName" value={form.fullName} onChange={set} autoComplete="name" /></Field>
+                                <Field label="Mobile number" error={errors.phone}><input name="phone" type="tel" inputMode="tel" value={form.phone} onChange={set} autoComplete="tel" /></Field>
+                                <Field label="Address (house, street, area)" error={errors.addressLine1} full><input name="addressLine1" value={form.addressLine1} onChange={set} autoComplete="address-line1" /></Field>
+                                <Field label="City" error={errors.city}><input name="city" value={form.city} onChange={set} autoComplete="address-level2" /></Field>
+                                <Field label="State" error={errors.state}><input name="state" value={form.state} onChange={set} autoComplete="address-level1" /></Field>
+                                <Field label="PIN / postal code" error={errors.postalCode}><input name="postalCode" inputMode="numeric" value={form.postalCode} onChange={set} autoComplete="postal-code" maxLength={form.country === "India" ? 6 : 10} /></Field>
+                                <Field label="Country">
+                                    <select name="country" value={form.country} onChange={set}>
+                                        {["India", "United States", "Canada", "United Kingdom", "Australia"].map((c) => <option key={c}>{c}</option>)}
+                                    </select>
+                                </Field>
+                            </div>
+                            <label className="st-check">
+                                <input type="checkbox" name="isDefault" checked={form.isDefault} onChange={set} disabled={editing !== "new" && editing.isDefault} />
+                                <span>Use as my default address</span>
+                            </label>
+                            <div className="st-actions">
+                                <button type="button" className="st-btn st-btn--ghost" onClick={() => setEditing(null)}>Cancel</button>
+                                <button type="submit" className="st-btn st-btn--primary" disabled={saving}>{saving ? "Saving…" : "Save address"}</button>
+                            </div>
+                        </form>
+                    )}
+                </>
+            )}
+        </section>
+    );
+}
+
+/* ============================================================
+   Wishlist
+   ============================================================ */
+
+function WishlistSection({ auth, api, setCount }) {
+    const { addToCart, cart, setWishlistIds } = useContext(Context);
+    const [items, setItems] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [busy, setBusy] = useState(null);
+
+    const load = useCallback(async () => {
+        try {
+            const res = await axios.get(`${api}/account/wishlist`, auth);
+            setItems(res.data.items || []);
+            setWishlistIds(res.data.ids || []);
+            setCount((res.data.items || []).length);
+        } catch (err) {
+            toast.error(errMsg(err, "Couldn't load your wishlist"));
+        } finally {
+            setLoading(false);
+        }
+    }, [api, auth, setCount, setWishlistIds]);
+
+    useEffect(() => {
+        load();
+    }, [load]);
+
+    const remove = async (item) => {
+        setBusy(item.id);
+        try {
+            await axios.delete(`${api}/account/wishlist/${item.id}`, auth);
+            const next = items.filter((i) => i.id !== item.id);
+            setItems(next);
+            setCount(next.length);
+            setWishlistIds(next.map((i) => i.id));
+        } catch (err) {
+            toast.error(errMsg(err, "Couldn't remove that item"));
+        } finally {
+            setBusy(null);
+        }
+    };
+
+    const add = (item) => {
+        const inBag = cart?.[item.id]?.qty || 0;
+        if (item.stock - inBag <= 0) return toast.info("You already have all available units in your bag.");
+        addToCart({ id: item.id, name: item.name, image: item.image, price: item.price, stock: item.stock, size: item.size }, 1);
+        toast.success(`${item.name} added to your bag`);
+    };
+
+    return (
+        <section className="st-card">
+            <SectionHead title="Your wishlist" text="Fragrances you've saved for later." />
+
+            {loading ? (
+                <div className="st-list-skel"><div /><div /></div>
+            ) : items.length === 0 ? (
+                <div className="st-empty">
+                    <FiHeart size={30} />
+                    <p>Nothing saved yet. Tap the heart on any fragrance to keep it here.</p>
+                    <Link to="/shop" className="st-btn st-btn--primary">Browse fragrances</Link>
+                </div>
+            ) : (
+                <ul className="st-wish">
+                    {items.map((it) => (
+                        <li key={it.id} className="st-wish__item">
+                            <Link to={`/product/${it.id}`} className="st-wish__img"><img src={it.image} alt={it.name} loading="lazy" /></Link>
+                            <div className="st-wish__body">
+                                <p className="st-wish__cat">{it.category}{it.size && ` · ${it.size}`}</p>
+                                <h3><Link to={`/product/${it.id}`}>{it.name}</Link></h3>
+                                <p className="st-wish__price">
+                                    <b>{formatINR(it.price)}</b>
+                                    {it.compareAt && <s>{formatINR(it.compareAt)}</s>}
+                                </p>
+                                <p className={`st-wish__stock${it.stock <= 0 ? " is-out" : it.stock <= 5 ? " is-low" : ""}`}>
+                                    {it.stock <= 0 ? "Sold out" : it.stock <= 5 ? `Only ${it.stock} left` : "In stock"}
+                                </p>
+                                <div className="st-wish__actions">
+                                    <button className="st-btn st-btn--primary st-btn--sm" onClick={() => add(it)} disabled={it.stock <= 0}>
+                                        <FiShoppingBag /> {it.stock <= 0 ? "Sold out" : "Add to bag"}
+                                    </button>
+                                    <button className="st-icon-btn" onClick={() => remove(it)} disabled={busy === it.id} aria-label={`Remove ${it.name} from wishlist`}>
+                                        <FiTrash2 />
+                                    </button>
+                                </div>
+                            </div>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </section>
+    );
+}
+
+/* ============================================================
+   Security
+   ============================================================ */
+
+function PasswordInput({ value, onChange, show, onToggle, autoComplete, id }) {
+    return (
+        <div className="st-pw">
+            <input id={id} type={show ? "text" : "password"} value={value} onChange={onChange} autoComplete={autoComplete} />
+            <button type="button" onClick={onToggle} aria-label={show ? "Hide password" : "Show password"}>
+                {show ? <FiEyeOff /> : <FiEye />}
+            </button>
         </div>
+    );
+}
+
+function SecuritySection({ auth, api }) {
+    const { handleLogout } = useContext(Context);
+    const navigate = useNavigate();
+    const [pw, setPw] = useState({ current: "", next: "", confirm: "" });
+    const [show, setShow] = useState({ current: false, next: false, confirm: false });
+    const [errors, setErrors] = useState({});
+    const [saving, setSaving] = useState(false);
+
+    const [deleting, setDeleting] = useState(false);
+    const [delPw, setDelPw] = useState("");
+    const [delBusy, setDelBusy] = useState(false);
+
+    const score = passwordStrength(pw.next);
+    const labels = ["Too short", "Weak", "Okay", "Good", "Strong"];
+    const rules = [
+        ["At least 8 characters", pw.next.length >= 8],
+        ["Upper and lower case letters", /[a-z]/.test(pw.next) && /[A-Z]/.test(pw.next)],
+        ["A number", /\d/.test(pw.next)],
+        ["A symbol or 14+ characters", /[^A-Za-z0-9]/.test(pw.next) || pw.next.length >= 14],
+    ];
+
+    const submit = async (e) => {
+        e.preventDefault();
+        const next = {};
+        if (!pw.current) next.current = "Enter your current password.";
+        if (pw.next.length < 8) next.next = "New password must be at least 8 characters.";
+        else if (pw.next === pw.current) next.next = "Choose a password different from your current one.";
+        if (pw.confirm !== pw.next) next.confirm = "Passwords don't match.";
+        setErrors(next);
+        if (Object.keys(next).length) return;
+
+        setSaving(true);
+        try {
+            await axios.put(`${api}/account/password`, { currentPassword: pw.current, newPassword: pw.next }, auth);
+            toast.success("Password updated");
+            setPw({ current: "", next: "", confirm: "" });
+        } catch (err) {
+            const msg = errMsg(err, "Couldn't update your password");
+            if (/current password/i.test(msg)) setErrors({ current: msg });
+            else toast.error(msg);
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const deleteAccount = async (e) => {
+        e.preventDefault();
+        if (!delPw) return toast.error("Enter your password to confirm.");
+        setDelBusy(true);
+        try {
+            await axios.delete(`${api}/account`, { ...auth, data: { password: delPw } });
+            toast.success("Your account has been deleted");
+            handleLogout();
+            navigate("/");
+        } catch (err) {
+            toast.error(errMsg(err, "Couldn't delete your account"));
+            setDelBusy(false);
+        }
+    };
+
+    return (
+        <>
+            <form className="st-card" onSubmit={submit} noValidate>
+                <SectionHead title="Change password" text="Use a strong password you don't use anywhere else." />
+                <div className="st-grid st-grid--single">
+                    <Field label="Current password" error={errors.current}>
+                        <PasswordInput value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} show={show.current} onToggle={() => setShow({ ...show, current: !show.current })} autoComplete="current-password" />
+                    </Field>
+                    <Field label="New password" error={errors.next}>
+                        <PasswordInput value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} show={show.next} onToggle={() => setShow({ ...show, next: !show.next })} autoComplete="new-password" />
+                    </Field>
+
+                    {pw.next && (
+                        <div className="st-meter" aria-live="polite">
+                            <div className={`st-meter__bar s${score}`}><i /><i /><i /><i /></div>
+                            <span>{labels[score]}</span>
+                            <ul>
+                                {rules.map(([t, ok]) => <li key={t} className={ok ? "ok" : ""}>{ok ? <FiCheck /> : "·"} {t}</li>)}
+                            </ul>
+                        </div>
+                    )}
+
+                    <Field label="Confirm new password" error={errors.confirm}>
+                        <PasswordInput value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} show={show.confirm} onToggle={() => setShow({ ...show, confirm: !show.confirm })} autoComplete="new-password" />
+                    </Field>
+                </div>
+                <div className="st-actions">
+                    <button type="submit" className="st-btn st-btn--primary" disabled={saving}>{saving ? "Updating…" : "Update password"}</button>
+                </div>
+            </form>
+
+            <section className="st-card st-danger">
+                <SectionHead title="Delete account" text="This permanently removes your profile, saved addresses and wishlist. Past orders are kept for shipping and accounting records." />
+                {!deleting ? (
+                    <button className="st-btn st-btn--danger" onClick={() => setDeleting(true)}><FiTrash2 /> Delete my account</button>
+                ) : (
+                    <form onSubmit={deleteAccount} className="st-danger__form">
+                        <p><FiAlertTriangle /> This can't be undone. Enter your password to confirm.</p>
+                        <input type="password" value={delPw} onChange={(e) => setDelPw(e.target.value)} autoComplete="current-password" placeholder="Your password" aria-label="Password to confirm deletion" />
+                        <div className="st-actions">
+                            <button type="button" className="st-btn st-btn--ghost" onClick={() => { setDeleting(false); setDelPw(""); }}>Keep my account</button>
+                            <button type="submit" className="st-btn st-btn--danger" disabled={delBusy}>{delBusy ? "Deleting…" : "Permanently delete"}</button>
+                        </div>
+                    </form>
+                )}
+            </section>
+        </>
+    );
+}
+
+/* ============================================================
+   Notifications
+   ============================================================ */
+
+const PREFS = [
+    { key: "orderEmails", title: "Order updates", text: "Confirmations, shipping and delivery emails. Recommended." },
+    { key: "offers", title: "Offers & new launches", text: "Coupons, new fragrances and journal posts. No spam." },
+    { key: "sms", title: "SMS updates", text: "Text messages about your deliveries." },
+];
+
+function PreferencesSection({ me, auth, api, patchMe }) {
+    const [busy, setBusy] = useState(null);
+
+    const toggle = async (key) => {
+        const prev = me.preferences;
+        const next = { ...prev, [key]: !prev[key] };
+        patchMe({ preferences: next }); // optimistic
+        setBusy(key);
+        try {
+            const res = await axios.put(`${api}/account/preferences`, { [key]: next[key] }, auth);
+            patchMe({ preferences: res.data.preferences });
+        } catch (err) {
+            patchMe({ preferences: prev });
+            toast.error(errMsg(err, "Couldn't save that preference"));
+        } finally {
+            setBusy(null);
+        }
+    };
+
+    return (
+        <section className="st-card">
+            <SectionHead title="Notifications" text="Choose what we send you. Changes save automatically." />
+            <ul className="st-prefs">
+                {PREFS.map((p) => (
+                    <li key={p.key}>
+                        <div>
+                            <b>{p.title}</b>
+                            <small>{p.text}</small>
+                        </div>
+                        <label className="st-switch">
+                            <input type="checkbox" checked={!!me.preferences[p.key]} onChange={() => toggle(p.key)} disabled={busy === p.key} aria-label={p.title} />
+                            <span className="st-switch__track"><i /></span>
+                        </label>
+                    </li>
+                ))}
+            </ul>
+        </section>
+    );
+}
+
+/* ============================================================
+   Help
+   ============================================================ */
+
+function HelpSection() {
+    const { handleLogout } = useContext(Context);
+    const navigate = useNavigate();
+    const wa = "https://wa.me/917439553142?text=" + encodeURIComponent("Hi Humi's, I need some help.");
+
+    return (
+        <section className="st-card">
+            <SectionHead title="Help & more" text="Quick links for when you need a hand." />
+            <ul className="st-links">
+                <li><Link to="/orders"><FiPackage /><span><b>Track an order</b><small>See live courier updates</small></span></Link></li>
+                <li><Link to="/contact"><FiHelpCircle /><span><b>Support & FAQs</b><small>Shipping, payments, refunds</small></span></Link></li>
+                <li><a href={wa} target="_blank" rel="noopener noreferrer"><FiMessageCircle /><span><b>Chat on WhatsApp</b><small>Fastest way to reach us</small></span></a></li>
+            </ul>
+            <div className="st-actions st-actions--start">
+                <button className="st-btn" onClick={() => { handleLogout(); navigate("/"); }}><FiLogOut /> Log out</button>
+            </div>
+        </section>
     );
 }

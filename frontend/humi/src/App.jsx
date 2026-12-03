@@ -47,11 +47,12 @@ function App() {
             <Route path='/cart' element={<Cartpage />} />
             <Route path='/settings' element={<Settingspage />} />
             <Route path='/orders' element={<OrderPage />} />
-            <Route path='/shop' element={<Shoppage />} />
-            <Route path='/product/:id' element={<ProductDetail />} />
             <Route path='/order-confirmation/ordered' element={<OrderConfirmation/>} />
           </Route>
 
+          {/* browsing the catalogue is public; only cart / orders / account need a login */}
+          <Route path='/shop' element={<Shoppage />} />
+          <Route path='/product/:id' element={<ProductDetail />} />
           <Route path='/contact' element={<ContactPage />} />
           <Route path='/gift' element={<Giftpage />} />
           <Route path='/collections' element={<CollectionPage />} />

@@ -22,6 +22,17 @@ const uploadToCloudinary = (fileBuffer) => {
 };
 
 // ---------------- CREATE ----------------
+const toBool = (value, fallback) =>
+    value === undefined || value === "" ? fallback : value === true || value === "true";
+
+const parseJson = (value, fallback) => {
+    try {
+        return typeof value === "string" ? JSON.parse(value) : value ?? fallback;
+    } catch {
+        return fallback;
+    }
+};
+
 export const createAttarproduct = async (req, res) => {
     try {
         const {
@@ -34,6 +45,12 @@ export const createAttarproduct = async (req, res) => {
             tags,
             variants, // expect JSON string from form-data, e.g. '[{"size":"10ml","price":499,"stock":20}]'
             stock,
+            brand,
+            seo,
+            isActive,
+            isFeatured,
+            showOnHome,
+            showOnShop,
         } = req.body;
 
         if (!name || !description || !price || !category) {
@@ -75,6 +92,12 @@ export const createAttarproduct = async (req, res) => {
             tags: tags ? JSON.parse(tags) : [],
             variants: variants ? JSON.parse(variants) : [],
             stock: stock || 0,
+            ...(brand ? { brand } : {}),
+            ...(seo ? { seo: parseJson(seo, {}) } : {}),
+            isActive: toBool(isActive, true),
+            isFeatured: toBool(isFeatured, false),
+            showOnHome: toBool(showOnHome, true),
+            showOnShop: toBool(showOnShop, true),
         });
 
         return res.status(201).json({ message: "Product created", success: true });
@@ -87,16 +110,26 @@ export const createAttarproduct = async (req, res) => {
 // ---------------- GET ALL ----------------
 export const getAttarproduct = async (req, res) => {
     try {
-        const { category, search, page = 1, limit = 20 } = req.query;
+        const { category, search, placement, page = 1 } = req.query;
+        // cap the page size so ?limit=100000 can't dump the catalogue; storefront pages ask for what they need
+        const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 20));
 
         const filter = { isActive: true };
         if (category) filter.category = category;
         if (search) filter.$text = { $search: search };
 
+        // "show on home / shop" chosen in the admin. Older products have no value stored, so
+        // anything that isn't explicitly false still shows.
+        if (placement === "home") filter.showOnHome = { $ne: false };
+        if (placement === "shop") filter.showOnShop = { $ne: false };
+
+        // newest first; on the home page featured products are pinned above the rest
+        const sort = placement === "home" ? { isFeatured: -1, createdAt: -1 } : { createdAt: -1 };
+
         const products = await Product.find(filter)
-            .sort({ createdAt: -1 })
+            .sort(sort)
             .skip((page - 1) * limit)
-            .limit(Number(limit));
+            .limit(limit);
 
         const total = await Product.countDocuments(filter);
 

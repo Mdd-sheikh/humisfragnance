@@ -563,3 +563,20 @@
 @media (max-width: 480px) {
     .stock-summary { grid-template-columns: 1fr; }
 }
+
+
+/* ---- storefront placement tags under the product name ---- */
+.product-row__tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 0; }
+.ptag {
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--bg-surface, #efeded);
+    color: var(--text-secondary, #4d4635);
+    white-space: nowrap;
+}
+.ptag--on { background: rgba(46, 125, 50, 0.12); color: var(--success, #2e7d32); }
+.ptag--new { background: var(--color-primary-light, #c9a227); color: var(--color-primary-dark, #4b3a00); }
+.ptag--feat { background: rgba(117, 91, 0, 0.14); color: var(--color-primary-dark, #4b3a00); }

@@ -1,324 +1,360 @@
-import { useState, useContext } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import axios from "axios";
 import { Context } from "../../context/Context";
 import "./ContactPage.css";
 
+// Update these in one place if the contact details change.
+const CONTACT = {
+  email: "humisiparfums@gmail.com",
+  whatsappNumber: "917439553142", // digits only, with country code (used for the wa.me link)
+  whatsappLabel: "+91 74395 53142",
+  replyTime: "We usually reply within a day",
+};
+
+const TOPICS = [
+  { id: "orders", title: "Orders & tracking", text: "Where is my order?", icon: "box" },
+  { id: "shipping", title: "Shipping", text: "Delivery fees & timing", icon: "truck" },
+  { id: "payments", title: "Payments & offers", text: "UPI, cards, COD, coupons", icon: "card" },
+  { id: "returns", title: "Returns & refunds", text: "Something not right?", icon: "return" },
+];
+
+const FAQS = [
+  {
+    topic: "orders",
+    q: "How do I track my order?",
+    a: "Open My Orders from your account menu and tap any order. Once it ships you'll see the courier, AWB number and the latest scan updates, plus a progress timeline from Placed to Delivered.",
+    link: { to: "/orders", label: "Go to My Orders" },
+  },
+  {
+    topic: "orders",
+    q: "Can I change my address or items after placing an order?",
+    a: "Orders move to the courier quickly. Message us on WhatsApp as soon as you notice the mistake and we'll do our best to update it before the parcel is picked up.",
+  },
+  {
+    topic: "orders",
+    q: "Can I order the same fragrances again?",
+    a: "Yes. Open a past order in My Orders and tap “Buy these again” to put the same items back in your bag.",
+  },
+  {
+    topic: "shipping",
+    q: "How much does shipping cost?",
+    a: "Shipping is free on orders of ₹999 and above. Below that, a flat ₹60 fee applies. Your bag shows exactly how much more you need for free shipping.",
+  },
+  {
+    topic: "shipping",
+    q: "How long will delivery take?",
+    a: "Delivery time depends on your location and the courier. As soon as your parcel is shipped you can follow it live from My Orders, and the estimated delivery date shows there when the courier provides one.",
+  },
+  {
+    topic: "shipping",
+    q: "Do you deliver outside India?",
+    a: "Our checkout currently focuses on delivery within India. If you're ordering from abroad, message us on WhatsApp and we'll tell you what's possible.",
+  },
+  {
+    topic: "payments",
+    q: "Which payment methods can I use?",
+    a: "Pay online with UPI, credit or debit cards, netbanking and wallets through Razorpay, or choose Cash on Delivery and pay the courier when your order arrives.",
+  },
+  {
+    topic: "payments",
+    q: "Is it safe to pay online?",
+    a: "Yes. Payments are handled by Razorpay on their secure window and we never see or store your card details. Your order is only confirmed after the payment is verified.",
+  },
+  {
+    topic: "payments",
+    q: "How do I use a coupon code?",
+    a: "Add items to your bag, then enter the code under “Have a promo code?”. Live offers appear right there too: just tap one to apply it. The discount is checked again when you pay.",
+    link: { to: "/cart", label: "Open my bag" },
+  },
+  {
+    topic: "payments",
+    q: "My money was deducted but I got no confirmation.",
+    a: "Don't worry. Send us the payment reference or a screenshot using the form below with the subject “Complaint” (or on WhatsApp) and we'll sort it out quickly.",
+  },
+  {
+    topic: "returns",
+    q: "What if my order arrives damaged or wrong?",
+    a: "We're sorry! Please share your order number and a few photos using the form below (choose “Complaint”) or on WhatsApp, and we'll review it and make it right.",
+  },
+  {
+    topic: "returns",
+    q: "How do I request a refund?",
+    a: "Use the form below, choose “Refund” as the subject and include your order number and the reason. We'll review the request and get back to you with the next steps.",
+  },
+  {
+    topic: "returns",
+    q: "An item shows as sold out. When will it be back?",
+    a: "Popular fragrances restock regularly. Message us and we'll let you know when your favourite is available again.",
+  },
+];
+
+const Icon = ({ name }) => {
+  const paths = {
+    box: <><path d="M3 8l9-5 9 5v8l-9 5-9-5V8z" /><path d="M3 8l9 5 9-5M12 13v8" /></>,
+    truck: <><path d="M3 6h11v10H3zM14 10h4l3 3v3h-7" /><circle cx="7" cy="17" r="1.8" /><circle cx="17" cy="17" r="1.8" /></>,
+    card: <><rect x="3" y="6" width="18" height="12" rx="2" /><path d="M3 10h18M7 15h3" /></>,
+    return: <><path d="M4 12a8 8 0 1 0 3-6.2M4 4v5h5" /></>,
+    mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" /></>,
+    chat: <><path d="M21 12a8.5 8.5 0 0 1-12.4 7.5L3 21l1.6-5.4A8.5 8.5 0 1 1 21 12z" /></>,
+    search: <><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></>,
+    plus: <path d="M12 5v14M5 12h14" />,
+  };
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {paths[name]}
+    </svg>
+  );
+};
+
 export default function ContactPage() {
   const { API_URL } = useContext(Context);
+  const formRef = useRef(null);
+
+  const [search, setSearch] = useState("");
+  const [topic, setTopic] = useState("all");
+  const [openIdx, setOpenIdx] = useState(0);
+
+  const [form, setForm] = useState({ name: "", email: "", phone: "", subject: "General Inquiry", orderNo: "", message: "" });
+  const [errors, setErrors] = useState({});
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
+  const [sent, setSent] = useState(false);
 
-  const [form, setForm] = useState({
-    name: "",
-    email: "",
-    phone: "",
-    subject: "General Inquiry",
-    message: "",
-  });
-  const [errors, setErrors] = useState({});
-  const [submitted, setSubmitted] = useState(false);
+  useEffect(() => {
+    document.title = "Support | Humi's Fragrance";
+  }, []);
 
-  function handleChange(e) {
+  const faqs = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return FAQS.filter((f) => (topic === "all" || f.topic === topic) && (!q || `${f.q} ${f.a}`.toLowerCase().includes(q)));
+  }, [search, topic]);
+
+  const change = (e) => {
     const { name, value } = e.target;
-    setForm((prev) => ({ ...prev, [name]: value }));
-  }
+    setForm((p) => ({ ...p, [name]: value }));
+    if (errors[name]) setErrors((p) => ({ ...p, [name]: undefined }));
+  };
 
-  function validate() {
+  const askAboutSearch = () => {
+    setForm((p) => ({ ...p, message: p.message || search }));
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const validate = () => {
     const next = {};
     if (!form.name.trim()) next.name = "Please enter your name.";
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
-      next.email = "Please enter a valid email.";
-    }
-    if (!form.message.trim()) next.message = "Please add a short message.";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) next.email = "Please enter a valid email.";
+    if (form.phone.trim() && !/^[0-9+\-\s]{7,15}$/.test(form.phone.trim())) next.phone = "That phone number doesn't look right.";
+    if (form.message.trim().length < 10) next.message = "Please tell us a little more (at least 10 characters).";
     return next;
-  }
+  };
 
-  async function handleSubmit(e) {
+  const submit = async (e) => {
     e.preventDefault();
     if (sending) return;
     const next = validate();
     setErrors(next);
     setSendError("");
-    if (Object.keys(next).length > 0) {
-      setSubmitted(false);
+    if (Object.keys(next).length) {
+      setTimeout(() => formRef.current?.querySelector(".is-invalid input, .is-invalid textarea")?.focus(), 0);
       return;
     }
 
     setSending(true);
     try {
+      const orderLine = form.orderNo.trim() ? `Order number: ${form.orderNo.trim()}\n\n` : "";
       await axios.post(`${API_URL}/query/create`, {
         name: form.name.trim(),
         email: form.email.trim(),
         phone: form.phone.trim(),
         subject: form.subject,
-        message: form.message.trim(),
+        message: `${orderLine}${form.message.trim()}`.slice(0, 2000),
       });
-      setSubmitted(true);
-      setForm({
-        name: "",
-        email: "",
-        phone: "",
-        subject: "General Inquiry",
-        message: "",
-      });
-      setTimeout(() => setSubmitted(false), 5000);
+      setSent(true);
+      setForm({ name: "", email: "", phone: "", subject: "General Inquiry", orderNo: "", message: "" });
     } catch (err) {
-      setSubmitted(false);
-      setSendError(
-        err.response?.data?.message ||
-          "We couldn't send your message. Please try again or reach us on WhatsApp."
-      );
+      setSendError(err.response?.data?.message || "We couldn't send your message. Please try again, or reach us on WhatsApp.");
     } finally {
       setSending(false);
     }
-  }
+  };
+
+  const waLink = `https://wa.me/${CONTACT.whatsappNumber}?text=${encodeURIComponent("Hi Humi's, I need help with my order.")}`;
 
   return (
-    <div className="rp-page">
-      <div className="rp-glow rp-glow-a" aria-hidden="true" />
-      <div className="rp-glow rp-glow-b" aria-hidden="true" />
+    <div className="sp">
+      {/* ---------------- hero + search ---------------- */}
+      <header className="sp-hero">
+        <span className="sp-eyebrow">Support</span>
+        <h1>How can we help?</h1>
+        <p>Find quick answers below, or message us. A real person reads every note.</p>
+        <label className="sp-search">
+          <Icon name="search" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setOpenIdx(0);
+            }}
+            placeholder="Search help, e.g. “refund”, “COD”, “tracking”"
+            aria-label="Search help articles"
+          />
+        </label>
+      </header>
 
-      <div className="rp-container">
-        <header className="rp-hero">
-          <span className="rp-eyebrow">
-            <span className="rp-eyebrow-dot" />
-            Reach the atelier
-          </span>
-          <h1>
-            Let's talk <em>fragrance.</em>
-          </h1>
-          <p>
-            Questions about an order, a custom blend, or a partnership —
-            write to us, or reach us directly below.
-          </p>
-        </header>
-
-        <div className="rp-still-strip">
-          <svg
-            viewBox="0 0 64 64"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-hidden="true"
-            className="rp-still-svg"
+      {/* ---------------- topic cards ---------------- */}
+      <section className="sp-topics" aria-label="Help topics">
+        {TOPICS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            className={`sp-topic${topic === t.id ? " is-active" : ""}`}
+            onClick={() => {
+              setTopic(topic === t.id ? "all" : t.id);
+              setOpenIdx(0);
+            }}
+            aria-pressed={topic === t.id}
           >
-            <ellipse cx="32" cy="50" rx="16" ry="4" stroke="#755b00" strokeWidth="1.6" />
-            <path
-              d="M16 50 C16 38, 20 34, 20 28 C20 24, 24 22, 24 18"
-              stroke="#755b00"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-            />
-            <path
-              d="M48 50 C48 38, 44 34, 44 28 C44 24, 40 22, 40 18"
-              stroke="#755b00"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-            />
-            <path d="M24 18 C24 12, 40 12, 40 18" stroke="#755b00" strokeWidth="1.6" />
-            <circle cx="32" cy="15" r="2.4" fill="#c9a227" />
-            <path
-              className="rp-vapor"
-              d="M27 10 C26 7, 28 6, 27 3"
-              stroke="#c9a227"
-              strokeWidth="1.4"
-              strokeLinecap="round"
-            />
-            <path
-              className="rp-vapor rp-vapor-2"
-              d="M32 9 C31 6, 33 5, 32 2"
-              stroke="#c9a227"
-              strokeWidth="1.4"
-              strokeLinecap="round"
-            />
-            <path
-              className="rp-vapor rp-vapor-3"
-              d="M37 10 C36 7, 38 6, 37 3"
-              stroke="#c9a227"
-              strokeWidth="1.4"
-              strokeLinecap="round"
-            />
-          </svg>
-          <div className="rp-still-copy">
-            <strong>Crafted the Kannauj way</strong>
-            Every bottle traces back to the deg-bhapka stills of Kannauj —
-            India's perfume capital, and where Raahi begins.
-          </div>
-        </div>
+            <span className="sp-topic__icon"><Icon name={t.icon} /></span>
+            <span className="sp-topic__title">{t.title}</span>
+            <span className="sp-topic__text">{t.text}</span>
+          </button>
+        ))}
+      </section>
 
-        <div className="rp-grid">
-          {/* FORM CARD */}
-          <div className="rp-card rp-card-form">
-            <div className="rp-card-head">
-              <span className="rp-eyebrow rp-eyebrow-muted">Send a message</span>
-              <h2>Write to us</h2>
-              <p>
-                Use this form for support, order questions, custom orders, or
-                partnership enquiries.
-              </p>
-            </div>
-
-            <form onSubmit={handleSubmit} noValidate>
-              <div className="rp-field-row rp-two">
-                <div className={`rp-field ${errors.name ? "rp-error" : ""}`}>
-                  <label htmlFor="name">Name</label>
-                  <input
-                    id="name"
-                    name="name"
-                    type="text"
-                    placeholder="Your full name"
-                    autoComplete="name"
-                    value={form.name}
-                    onChange={handleChange}
-                  />
-                  {errors.name && <div className="rp-err-msg">{errors.name}</div>}
-                </div>
-
-                <div className={`rp-field ${errors.email ? "rp-error" : ""}`}>
-                  <label htmlFor="email">Email</label>
-                  <input
-                    id="email"
-                    name="email"
-                    type="email"
-                    placeholder="you@example.com"
-                    autoComplete="email"
-                    value={form.email}
-                    onChange={handleChange}
-                  />
-                  {errors.email && <div className="rp-err-msg">{errors.email}</div>}
-                </div>
-              </div>
-
-              <div className="rp-field-row rp-two">
-                <div className="rp-field">
-                  <label htmlFor="phone">Phone</label>
-                  <div className="rp-phone-wrap">
-                    <span className="rp-phone-code">+91</span>
-                    <input
-                      id="phone"
-                      name="phone"
-                      type="tel"
-                      placeholder="98765 43210"
-                      autoComplete="tel"
-                      inputMode="numeric"
-                      value={form.phone}
-                      onChange={handleChange}
-                    />
-                  </div>
-                </div>
-
-                <div className="rp-field">
-                  <label htmlFor="subject">Subject</label>
-                  <div className="rp-select-wrap">
-                    <select
-                      id="subject"
-                      name="subject"
-                      value={form.subject}
-                      onChange={handleChange}
-                    >
-                      <option>General Inquiry</option>
-                      <option>Refund</option>
-                      <option>Complaint</option>
-                      <option>Others</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-
-              <div className="rp-field-row">
-                <div className={`rp-field ${errors.message ? "rp-error" : ""}`}>
-                  <label htmlFor="message">Message</label>
-                  <textarea
-                    id="message"
-                    name="message"
-                    placeholder="Write your message here..."
-                    maxLength={2000}
-                    value={form.message}
-                    onChange={handleChange}
-                  />
-                  {errors.message && (
-                    <div className="rp-err-msg">{errors.message}</div>
-                  )}
-                </div>
-              </div>
-
-              <button className="rp-submit-btn" type="submit" disabled={sending}>
-                <span>{sending ? "Sending…" : "Send message"}</span>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M22 2L11 13" />
-                  <path d="M22 2l-7 20-4-9-9-4 20-7z" />
-                </svg>
+      <div className="sp-grid">
+        {/* ---------------- FAQ ---------------- */}
+        <section className="sp-card sp-faq" aria-label="Frequently asked questions">
+          <div className="sp-card__head">
+            <h2>Frequently asked questions</h2>
+            {(topic !== "all" || search) && (
+              <button type="button" className="sp-link" onClick={() => { setTopic("all"); setSearch(""); }}>
+                Show all
               </button>
-
-              {sendError && (
-                <div className="rp-form-status rp-show rp-form-status--error" role="alert">
-                  {sendError}
-                </div>
-              )}
-
-              {submitted && (
-                <div className="rp-form-status rp-show">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M20 6L9 17l-5-5" />
-                  </svg>
-                  Message sent — we'll reply within a day.
-                </div>
-              )}
-            </form>
+            )}
           </div>
 
-          {/* DETAILS CARD */}
-          <div className="rp-card rp-card-details">
-            <div className="rp-card-head">
-              <span className="rp-eyebrow rp-eyebrow-muted">Contact details</span>
-              <h2>Get in touch</h2>
-              <p>Reach us directly through email, WhatsApp, or our business address.</p>
+          {faqs.length === 0 ? (
+            <div className="sp-nofaq">
+              <p>We couldn't find an answer for “{search}”.</p>
+              <button type="button" className="sp-btn sp-btn--primary" onClick={askAboutSearch}>Ask us directly</button>
             </div>
+          ) : (
+            <ul className="sp-acc">
+              {faqs.map((f, i) => {
+                const open = openIdx === i;
+                return (
+                  <li key={f.q} className={open ? "is-open" : ""}>
+                    <h3>
+                      <button type="button" onClick={() => setOpenIdx(open ? -1 : i)} aria-expanded={open} aria-controls={`faq-${i}`}>
+                        <span>{f.q}</span>
+                        <Icon name="plus" />
+                      </button>
+                    </h3>
+                    <div className="sp-acc__panel" id={`faq-${i}`} role="region" hidden={!open}>
+                      <p>{f.a}</p>
+                      {f.link && <Link to={f.link.to} className="sp-link">{f.link.label} →</Link>}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
 
-            <div className="rp-detail-list">
-              <a className="rp-detail-row" href="mailto:raahiparfums@gmail.com">
-                <span className="rp-detail-icon">
-                  <svg viewBox="0 0 24 24" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M3 6l9 7 9-7" />
-                    <rect x="3" y="5" width="18" height="14" rx="2" />
-                  </svg>
-                </span>
-                <span className="rp-detail-copy">
-                  <span className="rp-label">Email</span>
-                  <span className="rp-value">humisiparfums@gmail.com</span>
-                </span>
-                <span className="rp-detail-arrow">→</span>
-              </a>
+        {/* ---------------- contact options ---------------- */}
+        <aside className="sp-side">
+          <div className="sp-card sp-reach">
+            <h2>Talk to a human</h2>
+            <p className="sp-muted">{CONTACT.replyTime}. WhatsApp is the fastest way to reach us.</p>
 
-              <a
-                className="rp-detail-row"
-                href="https://wa.me/919250353409"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <span className="rp-detail-icon">
-                  <svg viewBox="0 0 24 24" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M20.5 12a8.5 8.5 0 1 1-3.9-7.1" />
-                    <path d="M21 3l-4 8-3-3z" />
-                  </svg>
-                </span>
-                <span className="rp-detail-copy">
-                  <span className="rp-label">WhatsApp</span>
-                  <span className="rp-value">+91 7439 553 142</span>
-                </span>
-                <span className="rp-detail-arrow">→</span>
-              </a>
-
-             
-            </div>
-
-            <div className="rp-note-strip">
-              <strong>Faster on larger orders —</strong> for bulk orders or
-              business discussions, WhatsApp usually gets you a same-day
-              reply.
-            </div>
+            <a className="sp-reach__row" href={waLink} target="_blank" rel="noopener noreferrer">
+              <span className="sp-reach__icon"><Icon name="chat" /></span>
+              <span><b>WhatsApp</b><small>{CONTACT.whatsappLabel}</small></span>
+              <i aria-hidden="true">→</i>
+            </a>
+            <a className="sp-reach__row" href={`mailto:${CONTACT.email}`}>
+              <span className="sp-reach__icon"><Icon name="mail" /></span>
+              <span><b>Email</b><small>{CONTACT.email}</small></span>
+              <i aria-hidden="true">→</i>
+            </a>
           </div>
-        </div>
+
+          <div className="sp-card sp-promise">
+            <h2>Our promise</h2>
+            <ul>
+              <li>Every message gets a personal reply</li>
+              <li>Payment problems are looked at first</li>
+              <li>No bots, no ticket numbers to chase</li>
+            </ul>
+          </div>
+        </aside>
       </div>
+
+      {/* ---------------- contact form ---------------- */}
+      <section className="sp-card sp-form-card" ref={formRef} aria-label="Send us a message">
+        <div className="sp-card__head">
+          <h2>Still need help? Send us a message</h2>
+        </div>
+
+        {sent ? (
+          <div className="sp-sent" role="status">
+            <span>✓</span>
+            <h3>Message sent</h3>
+            <p>Thanks! We'll reply to your email {CONTACT.replyTime.toLowerCase().replace("we usually ", "")}.</p>
+            <button type="button" className="sp-btn" onClick={() => setSent(false)}>Send another message</button>
+          </div>
+        ) : (
+          <form onSubmit={submit} noValidate className="sp-form">
+            <div className="sp-form__grid">
+              <Field label="Your name" error={errors.name}>
+                <input name="name" value={form.name} onChange={change} autoComplete="name" aria-invalid={!!errors.name} />
+              </Field>
+              <Field label="Email" error={errors.email}>
+                <input name="email" type="email" value={form.email} onChange={change} autoComplete="email" aria-invalid={!!errors.email} />
+              </Field>
+              <Field label="Phone (optional)" error={errors.phone}>
+                <input name="phone" type="tel" inputMode="tel" value={form.phone} onChange={change} autoComplete="tel" placeholder="98765 43210" aria-invalid={!!errors.phone} />
+              </Field>
+              <Field label="Order number (optional)">
+                <input name="orderNo" value={form.orderNo} onChange={change} placeholder="e.g. 5F3A91BC" autoComplete="off" />
+              </Field>
+              <Field label="What is this about?" full>
+                <div className="sp-subjects" role="radiogroup" aria-label="Subject">
+                  {["General Inquiry", "Refund", "Complaint", "Others"].map((s) => (
+                    <label key={s} className={form.subject === s ? "is-on" : ""}>
+                      <input type="radio" name="subject" value={s} checked={form.subject === s} onChange={change} />
+                      {s}
+                    </label>
+                  ))}
+                </div>
+              </Field>
+              <Field label="Message" error={errors.message} full>
+                <textarea name="message" value={form.message} onChange={change} rows={5} maxLength={1900} placeholder="Tell us what's going on…" aria-invalid={!!errors.message} />
+                <small className="sp-count">{form.message.length}/1900</small>
+              </Field>
+            </div>
+
+            {sendError && <p className="sp-alert" role="alert">{sendError}</p>}
+
+            <button type="submit" className="sp-btn sp-btn--primary sp-btn--lg" disabled={sending}>
+              {sending ? "Sending…" : "Send message"}
+            </button>
+          </form>
+        )}
+      </section>
     </div>
+  );
+}
+
+function Field({ label, error, full, children }) {
+  return (
+    <label className={`sp-field${full ? " sp-field--full" : ""}${error ? " is-invalid" : ""}`}>
+      <span>{label}</span>
+      {children}
+      {error && <em role="alert">{error}</em>}
+    </label>
   );
 }

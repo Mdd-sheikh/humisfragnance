@@ -1222,3 +1222,55 @@
 @media (max-width: 560px) {
   .op-modal-actions .op-btn { flex-basis: 100%; }
 }
+
+/* ==========================================================================
+   Mobile-first refresh: page frame, summary strip, filter chips, richer rows
+   ========================================================================== */
+
+.op-order-page { max-width: 760px; margin: 0 auto; padding: 20px 16px 72px; }
+
+.op-page-title { font-family: var(--font-display); font-weight: 500; font-size: clamp(1.7rem, 6vw, 2.3rem); line-height: 1.15; margin: 0 0 14px; color: #1b1c1c; }
+
+.op-strip { list-style: none; margin: 0 0 18px; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.op-strip li { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border-radius: 14px; background: #fff; border: 1px solid #ece4d2; }
+.op-strip b { font-family: var(--font-display); font-size: 1.35rem; font-weight: 600; color: #4b3a00; }
+.op-strip span { font-size: 0.74rem; font-weight: 700; color: #6b6150; }
+
+.op-history-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 26px 0 10px; }
+.op-count { font-size: 0.8rem; font-weight: 700; color: #6b6150; }
+
+/* horizontally scrollable chips, edge to edge on phones */
+.op-chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px 12px; padding: 2px 16px; }
+.op-chips::-webkit-scrollbar { display: none; }
+.op-chip { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #e4dccb; background: #fff; color: #1b1c1c; font: 700 0.82rem var(--font-body); cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+.op-chip span { font-size: 0.7rem; opacity: 0.6; }
+.op-chip:hover { border-color: #c9a227; }
+.op-chip.is-active { background: #4b3a00; border-color: #4b3a00; color: #fff; }
+.op-chip:focus-visible { outline: 2px solid #c9a227; outline-offset: 2px; }
+
+.op-search { min-height: 46px; font-size: 1rem; margin-bottom: 14px; }
+
+.op-order-list { display: flex; flex-direction: column; gap: 10px; }
+.op-order-row { min-height: 72px; padding: 12px; }
+.op-row-img { flex: none; width: 52px; height: 64px; border-radius: 10px; object-fit: cover; background: #efeae0; border: 1px solid #ece4d2; }
+.op-order-name { margin: 0; font-size: 0.95rem; font-weight: 700; color: #1b1c1c; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.op-order-name span { font-weight: 600; color: #6b6150; font-size: 0.8rem; white-space: nowrap; }
+.op-order-meta { color: #6b6150; margin-top: 2px; }
+.op-order-price { color: #1b1c1c; }
+
+/* the detail sheet: roomier tap targets, safe-area padding */
+.op-modal-body { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+.op-modal-close { width: 44px; height: 44px; }
+
+@media (min-width: 640px) {
+  .op-order-page { padding: 32px 24px 88px; }
+  .op-strip { grid-template-columns: repeat(4, 1fr); }
+  .op-chips { margin: 0 0 12px; padding: 2px; flex-wrap: wrap; overflow: visible; }
+}
+
+@media (max-width: 420px) {
+  .op-order-row { align-items: flex-start; flex-wrap: wrap; }
+  .op-order-info { flex-basis: calc(100% - 70px); }
+  .op-order-right { flex-basis: 100%; display: flex; align-items: center; justify-content: space-between; text-align: left; padding-top: 8px; border-top: 1px dashed #ece4d2; }
+  .op-order-price { margin: 0; }
+}

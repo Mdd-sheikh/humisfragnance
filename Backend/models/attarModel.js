@@ -85,8 +85,13 @@ const attarSchema = new mongoose.Schema({
     },
     isFeatured: {
         type: Boolean,
-        default: false, // for homepage "featured products" sections
+        default: false, // pinned to the top of the home page and shown with a badge
     },
+
+    // Where the admin wants this product to appear. Products created before these fields existed
+    // have neither set, and the storefront queries treat "missing" as "show" (see attarController).
+    showOnHome: { type: Boolean, default: true },
+    showOnShop: { type: Boolean, default: true },
 
     seo: {
         metaTitle: { type: String },
@@ -100,6 +105,23 @@ const attarSchema = new mongoose.Schema({
 
 // Text index for search functionality (name + description)
 attarSchema.index({ name: "text", description: "text", tags: "text" });
+
+// Single source of truth for availability, used by the shop, the cart and checkout:
+// products with variants are sold from variant stock (what the admin panel edits and shows),
+// products without variants use the product-level stock field.
+export const availableStock = (product) =>
+    product.variants?.length
+        ? product.variants.reduce((sum, v) => sum + (v.stock ?? 0), 0)
+        : product.stock ?? 0;
+
+attarSchema.virtual("totalStock").get(function () {
+    return availableStock(this);
+});
+attarSchema.virtual("inStock").get(function () {
+    return availableStock(this) > 0;
+});
+attarSchema.set("toJSON", { virtuals: true });
+attarSchema.set("toObject", { virtuals: true });
 
 const Product = mongoose.model("Attar", attarSchema);
 export default Product;

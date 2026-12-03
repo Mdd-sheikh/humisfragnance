@@ -103,6 +103,14 @@
   z-index: 2;
 }
 
+.pg-card__badge--new {
+  left: auto;
+  right: 10px;
+  background: var(--color-primary-light);
+  color: var(--color-primary-dark);
+  border-color: var(--color-primary-light);
+}
+
 .pg-card__body {
   padding: 12px 14px 16px;
   display: flex;

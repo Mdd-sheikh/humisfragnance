@@ -33,6 +33,9 @@ const EditProductModal = ({ product, apiUrl, onClose, onSaved }) => {
         description: product.description ?? "",
         isActive: product.isActive ?? true,
         isFeatured: product.isFeatured ?? false,
+        // products created before this option existed have no value stored and are shown everywhere
+        showOnHome: product.showOnHome ?? true,
+        showOnShop: product.showOnShop ?? true,
     });
     const [variants, setVariants] = useState((product.variants ?? []).map(toVariantForm));
     const [existingImages, setExistingImages] = useState(product.images ?? []);
@@ -114,6 +117,8 @@ const EditProductModal = ({ product, apiUrl, onClose, onSaved }) => {
         data.append("description", form.description.trim());
         data.append("isActive", form.isActive);
         data.append("isFeatured", form.isFeatured);
+        data.append("showOnHome", form.showOnHome);
+        data.append("showOnShop", form.showOnShop);
         data.append(
             "variants",
             JSON.stringify(
@@ -332,8 +337,16 @@ const EditProductModal = ({ product, apiUrl, onClose, onSaved }) => {
                             Active (visible in store)
                         </label>
                         <label className="mcheck">
+                            <input type="checkbox" checked={form.showOnHome} onChange={setField("showOnHome")} />
+                            Show on Home page
+                        </label>
+                        <label className="mcheck">
+                            <input type="checkbox" checked={form.showOnShop} onChange={setField("showOnShop")} />
+                            Show on Shop page
+                        </label>
+                        <label className="mcheck">
                             <input type="checkbox" checked={form.isFeatured} onChange={setField("isFeatured")} />
-                            Featured on homepage
+                            Featured (pinned first on Home)
                         </label>
                     </div>
 

@@ -63,6 +63,8 @@ const AddProduct = () => {
   // Flags
   const [isActive, setIsActive] = useState(true);
   const [isFeatured, setIsFeatured] = useState(false);
+  const [showOnHome, setShowOnHome] = useState(true);
+  const [showOnShop, setShowOnShop] = useState(true);
 
   // SEO
   const [metaTitle, setMetaTitle] = useState("");
@@ -154,6 +156,8 @@ const AddProduct = () => {
     setTagInput("");
     setIsActive(true);
     setIsFeatured(false);
+    setShowOnHome(true);
+    setShowOnShop(true);
     setMetaTitle("");
     setMetaDescription("");
     images.forEach((img) => URL.revokeObjectURL(img.previewUrl));
@@ -194,6 +198,8 @@ const AddProduct = () => {
       formData.append("brand", brand);
       formData.append("isActive", isActive);
       formData.append("isFeatured", isFeatured);
+      formData.append("showOnHome", showOnHome);
+      formData.append("showOnShop", showOnShop);
       formData.append("tags", JSON.stringify(tags));
 
       // clean variants: drop empty sku so it doesn't hit the unique index as ""
@@ -537,6 +543,30 @@ const AddProduct = () => {
           </div>
         </div>
 
+        {/* Where the product appears on the storefront */}
+        <p className="section-label">Where to show this product</p>
+        <div className="placement">
+          {[
+            { key: "home", title: "Home page", text: "Appears in the product grid on the home page.", on: showOnHome, set: setShowOnHome },
+            { key: "shop", title: "Shop page", text: "Appears in the full catalogue on the shop page.", on: showOnShop, set: setShowOnShop },
+          ].map((p) => (
+            <label key={p.key} className={`placement__card${p.on ? " is-on" : ""}`}>
+              <input type="checkbox" checked={p.on} onChange={(e) => p.set(e.target.checked)} />
+              <span className="placement__check" aria-hidden="true">{p.on ? "✓" : ""}</span>
+              <span className="placement__body">
+                <strong>{p.title}</strong>
+                <small>{p.text}</small>
+              </span>
+            </label>
+          ))}
+        </div>
+        <p className="placement__hint">
+          Newest products are listed first, and anything added in the last 30 days gets a <b>New</b> badge on the storefront.
+          {!showOnHome && !showOnShop && isActive && (
+            <span className="placement__warn"> This product won't appear on either page, only via a direct link.</span>
+          )}
+        </p>
+
         <div className="toggle-row">
           <label className="toggle">
             <input
@@ -559,7 +589,7 @@ const AddProduct = () => {
             <span className="toggle__track">
               <span className="toggle__thumb" />
             </span>
-            Featured on homepage
+            Featured (pinned first on the home page, with a badge)
           </label>
         </div>
 

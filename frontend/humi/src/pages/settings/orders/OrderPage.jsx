@@ -29,7 +29,13 @@ const STEPS = [
 // Filter dropdown options — includes terminal states too
 const shortId = (id = "") => String(id).slice(-8).toUpperCase();
 
-const FILTERS = ["All", ...Object.values(STATUS_LABELS)];
+const IN_PROGRESS = ["Placed", "Shipment Created", "Picked Up", "In Transit", "Out for Delivery"];
+const FILTER_CHIPS = [
+    { key: "all", label: "All", match: () => true },
+    { key: "active", label: "In progress", match: (st) => IN_PROGRESS.includes(st) },
+    { key: "delivered", label: "Delivered", match: (st) => st === "Delivered" },
+    { key: "closed", label: "Cancelled / returned", match: (st) => ["Cancelled", "RTO"].includes(st) },
+];
 
 // Statuses that are "in motion" — get a soft pulse on their badge
 const LIVE_STATUSES = ["In Transit", "Out for Delivery", "Shipment Created", "Picked Up"];
@@ -347,8 +353,7 @@ function OrderDetailModal({ order, onClose, onReorder, tracking, trackingLoading
 }
 
 function OrderPage() {
-    const [filter, setFilter] = useState("All");
-    const [filterOpen, setFilterOpen] = useState(false);
+    const [filter, setFilter] = useState("all");
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -528,7 +533,7 @@ function OrderPage() {
     const q = search.trim().toLowerCase();
     const history = orders
         .filter((o) => o.id !== currentOrder.id)
-        .filter((o) => filter === "All" || o.status === filter)
+        .filter((o) => FILTER_CHIPS.find((c) => c.key === filter).match(o.status))
         .filter(
             (o) =>
                 !q ||
@@ -539,8 +544,24 @@ function OrderPage() {
     const firstProduct = currentOrder.products?.[0];
     const extraCount = (currentOrder.products?.length || 0) - 1;
 
+    const others = orders.filter((o) => o.id !== currentOrder.id);
+    const chipCount = (c) => others.filter((o) => c.match(o.status)).length;
+    const inProgressCount = orders.filter((o) => IN_PROGRESS.includes(o.status)).length;
+    const deliveredCount = orders.filter((o) => o.status === "Delivered").length;
+    const spent = orders
+        .filter((o) => !["Cancelled", "RTO"].includes(o.status))
+        .reduce((sum, o) => sum + (o.price || 0), 0);
+
     return (
         <div className="op-root op-order-page">
+            <h1 className="op-page-title">My orders</h1>
+            <ul className="op-strip" aria-label="Order summary">
+                <li><b>{orders.length}</b><span>Total orders</span></li>
+                <li><b>{inProgressCount}</b><span>In progress</span></li>
+                <li><b>{deliveredCount}</b><span>Delivered</span></li>
+                <li><b>₹{spent.toLocaleString("en-IN")}</b><span>Total spent</span></li>
+            </ul>
+
             <section className="op-card">
                 <div className="op-current-top">
                     <p className="op-eyebrow">Current Order</p>
@@ -588,33 +609,21 @@ function OrderPage() {
 
             <div className="op-history-head">
                 <h3 className="op-section-title">Order History</h3>
-                <div className="op-filter-wrap">
+                <span className="op-count">{history.length} {history.length === 1 ? "order" : "orders"}</span>
+            </div>
+
+            <div className="op-chips" role="tablist" aria-label="Filter orders by status">
+                {FILTER_CHIPS.map((c) => (
                     <button
-                        className={`op-filter-btn ${filterOpen ? "is-open" : ""}`}
-                        onClick={() => setFilterOpen((v) => !v)}
+                        key={c.key}
+                        role="tab"
+                        aria-selected={filter === c.key}
+                        className={`op-chip${filter === c.key ? " is-active" : ""}`}
+                        onClick={() => setFilter(c.key)}
                     >
-                        Filter: {filter}
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
-                            <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                        </svg>
+                        {c.label} <span>{chipCount(c)}</span>
                     </button>
-                    {filterOpen && (
-                        <div className="op-filter-menu">
-                            {FILTERS.map((f) => (
-                                <button
-                                    key={f}
-                                    className={`op-filter-option ${f === filter ? "is-selected" : ""}`}
-                                    onClick={() => {
-                                        setFilter(f);
-                                        setFilterOpen(false);
-                                    }}
-                                >
-                                    {f}
-                                </button>
-                            ))}
-                        </div>
-                    )}
-                </div>
+                ))}
             </div>
 
             <input
@@ -638,11 +647,18 @@ function OrderPage() {
                         onClick={() => openOrder(o)}
                         onKeyDown={(e) => handleRowKeyDown(e, o)}
                     >
-                        <Thumb />
+                        {o.products?.[0]?.image ? (
+                            <img className="op-row-img" src={o.products[0].image} alt="" loading="lazy" />
+                        ) : (
+                            <Thumb />
+                        )}
                         <div className="op-order-info">
-                            <p className="op-order-num">#{shortId(o.id)}</p>
+                            <p className="op-order-name">
+                                {o.products?.[0]?.name || `Order #${shortId(o.id)}`}
+                                {o.items > 1 && <span> +{o.items - 1} more</span>}
+                            </p>
                             <p className="op-order-meta">
-                                {o.date} &middot; {o.items} {o.items === 1 ? "item" : "items"}
+                                #{shortId(o.id)} &middot; {o.date}
                             </p>
                         </div>
                         <div className="op-order-right">

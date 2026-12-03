@@ -4,27 +4,32 @@ import Users from "../models/User.js"
 
 export const createAddress = async (req, res) => {
     try {
-        const user = req.user.id; // from auth middleware
         const {
-             fullName, phone, addressLine1,
-             city, state, postalCode, country
+            label, fullName, phone, addressLine1,
+            city, state, postalCode, country, isDefault
         } = req.body;
 
-        if (!fullName || !phone || !city || !postalCode) {
+        if (!fullName || !phone || !addressLine1 || !city || !postalCode) {
             return res.status(400).json({
                 message: "please fill all required fields",
                 success: false
             });
         }
 
+        // the first address a customer saves becomes their default automatically
+        const hasAny = await Address.exists({ user: req.user.id });
+        const makeDefault = !hasAny || isDefault === true || isDefault === "true";
+        if (makeDefault) await Address.updateMany({ user: req.user.id }, { isDefault: false });
+
         const newAddress = await Address.create({
-            user: req.user.id, fullName, phone, addressLine1,
-            city, state, postalCode, country
+            user: req.user.id, label: label || undefined, fullName, phone, addressLine1,
+            city, state, postalCode, country, isDefault: makeDefault
         });
 
         return res.status(201).json({
             message: "Address saved",
             success: true,
+            data: newAddress,
         });
 
     } catch (error) {
@@ -50,6 +55,11 @@ export const DeleteAddress = async (req, res) => {
             });
         }
 
+        if (deleted.isDefault) {
+            const next = await Address.findOne({ user: userId }).sort({ createdAt: -1 });
+            if (next) { next.isDefault = true; await next.save(); }
+        }
+
         return res.status(200).json({
             message: "Address deleted", 
             success: true
@@ -66,8 +76,6 @@ export const DeleteAddress = async (req, res) => {
 export const updateAdddress = async (req, res) => {
     try {
         const { id } = req.params;
-        const userId = req.user._id;
-
         const {
             label, fullName, phone, addressLine1,
             addressLine2, city, state, postalCode, country
@@ -140,3 +148,21 @@ export const Getaddress = async (req, res) => {
         });
     }
 }
+
+/** PUT /api/personal/address/setdefault/:id */
+export const setDefaultAddress = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const address = await Address.findOne({ _id: id, user: req.user.id });
+        if (!address) {
+            return res.status(404).json({ message: "Address not found", success: false });
+        }
+        await Address.updateMany({ user: req.user.id }, { isDefault: false });
+        address.isDefault = true;
+        await address.save();
+        return res.status(200).json({ message: "Default address updated", success: true });
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({ message: "something went wrong", success: false });
+    }
+};

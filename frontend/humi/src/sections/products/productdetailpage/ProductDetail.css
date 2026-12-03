@@ -474,4 +474,4 @@
     .pd-related-grid {
         grid-template-columns: 1fr;
     }
-}
+}.pd-btn:disabled{opacity:.5;cursor:not-allowed}

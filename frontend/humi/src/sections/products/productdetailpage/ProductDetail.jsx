@@ -3,6 +3,7 @@ import { useContext, useState, useEffect } from "react";
 import axios from "axios";
 import { Context } from "../../../context/Context";
 import { toast } from "react-toastify";
+import { getStock } from "../../../utils/product";
 import "./ProductDetail.css";
 
 export default function ProductDetail() {
@@ -28,7 +29,7 @@ export default function ProductDetail() {
         rating: p.ratings?.average || 0,
         reviews: p.ratings?.count || 0,
         category: p.category,
-        stock: p.stock,
+        stock: getStock(p),
         description: p.description,
         features: p.features,
         notes: p.notes,
@@ -93,7 +94,12 @@ export default function ProductDetail() {
     const displayPrice = selectedSize ? selectedSize.price : product.price;
 
     const handleAddToCart = () => {
-        addToCart({ ...product, size: selectedSize?.label, price: displayPrice }, 1);
+        if (product.stock <= 0) {
+            toast.error(`${product.name} is currently sold out`);
+            return;
+        }
+        // the checkout charges the shop price, so the bag shows the same price (not the raw variant list price)
+        addToCart({ ...product, size: selectedSize?.label }, 1);
         toast.success(
             `${product.name}${selectedSize ? ` (${selectedSize.label})` : ""} added to cart`
         );
@@ -230,10 +236,10 @@ export default function ProductDetail() {
                     </strong>
                 </div>
                 <div className="pd-sticky-actions">
-                    <button type="button" className="pd-btn pd-btn-outline" onClick={handleAddToCart}>
-                        Add to Cart
+                    <button type="button" className="pd-btn pd-btn-outline" onClick={handleAddToCart} disabled={product.stock <= 0}>
+                        {product.stock <= 0 ? "Sold out" : "Add to Cart"}
                     </button>
-                    <button type="button" className="pd-btn pd-btn-primary" onClick={handleBuyNow}>
+                    <button type="button" className="pd-btn pd-btn-primary" onClick={handleBuyNow} disabled={product.stock <= 0}>
                         Buy Now
                     </button>
                 </div>
