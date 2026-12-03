@@ -14,6 +14,7 @@ import "./Productlists.css";
 import "./EditProductModal.css";
 import EditProductModal from "./EditProductModal";
 import SeasonControl from "./SeasonControl";
+import EffectControl from "./EffectControl";
 import { Context } from "../../context/Context";
 
 const FILTERS = ["All Items", "floral", "woody", "musk", "oud", "citrus", "spicy"];
@@ -173,6 +174,7 @@ const Productlists = () => {
             </div>
 
             <SeasonControl />
+            <EffectControl />
 
             {/* Stock summary */}
             <div className="stock-summary">

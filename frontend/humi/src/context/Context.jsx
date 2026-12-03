@@ -13,6 +13,7 @@ const ContextProvider = ({ children }) => {
     const [cart, setCart] = useState({}); // { [productId]: { ...product, qty } } — local display shape
     const [products, setProducts] = useState([]); // needed to resolve cart item details
     const [wishlistIds, setWishlistIds] = useState([]); // product ids the shopper has hearted
+    const [effects, setEffects] = useState(null); // { effect: "snow"|"summer"|null, intensity }
     const [season, setSeason] = useState(null); // { season: "winter"|"summer"|null, label, headline, text, ... }
 
 
@@ -77,6 +78,18 @@ const ContextProvider = ({ children }) => {
             .get(`${API_URL}/settings/season`)
             .then((res) => !cancelled && res.data?.success && setSeason(res.data))
             .catch(() => {}); // no season banner if the call fails; the rest of the store is unaffected
+        return () => {
+            cancelled = true;
+        };
+    }, [API_URL]);
+
+    // ===================================== falling effect: snow / summer sparkle (chosen in the admin) ====================
+    useEffect(() => {
+        let cancelled = false;
+        axios
+            .get(`${API_URL}/settings/effects`)
+            .then((res) => !cancelled && res.data?.success && setEffects(res.data))
+            .catch(() => {}); // no effect if the call fails; the store works the same without it
         return () => {
             cancelled = true;
         };
@@ -249,6 +262,7 @@ const ContextProvider = ({ children }) => {
         toggleWishlist,
         fetchWishlist,
         season,
+        effects,
 
     };
 

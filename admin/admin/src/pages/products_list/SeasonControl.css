@@ -29,3 +29,7 @@
     .season-card__modes { width: 100%; }
     .season-mode { flex: 1 1 45%; justify-content: center; }
 }
+
+.effect-row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; padding-top: 0.7rem; border-top: 1px dashed var(--border-color); }
+.effect-row > span { font-size: 0.82rem; font-weight: 700; color: var(--text-primary); }
+.effect-row small { flex-basis: 100%; font-size: 0.78rem; color: var(--text-secondary); }

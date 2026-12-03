@@ -23,6 +23,7 @@ import './styles/toast.css'
 import OrderPage from './pages/settings/orders/OrderPage'
 import OrderConfirmation from './pages/order-confirmation-page/OrderConfirmation'
 import ScrollToTop from './components/ScrollToTop/ScrollToTop'
+import SeasonEffect from './components/seasoneffect/SeasonEffect'
 import Blog from './pages/blog/Blog'
 import BlogDetail from './pages/blog/blogdetail/Blogdetail'
 
@@ -41,6 +42,7 @@ function App() {
       <div className="app">
         <Navbar isAuthopen={IsAuthOpen} setIsAuthOpen={setIsAuthOpen} />
         <ScrollToTop/>
+        <SeasonEffect/>
         <Routes>
           <Route path='/' element={<Home />} />
           <Route element={<PrivateRoute isAuthopen={IsAuthOpen} setIsAuthOpen={setIsAuthOpen} />}>
