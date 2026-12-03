@@ -306,6 +306,8 @@
 
 .elixir-social-row {
     display: flex;
+    flex-direction: column;
+    align-items: stretch;
     gap: 12px;
 }
 
@@ -395,4 +397,14 @@
     /* or your link color, e.g. #38bdf8 */
     text-decoration: underline;
     cursor: pointer;
+}
+.elixir-google-slot {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
 }

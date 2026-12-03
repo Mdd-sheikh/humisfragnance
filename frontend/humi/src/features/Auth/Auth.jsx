@@ -1,4 +1,4 @@
-import React, { useState, useContext } from "react";
+import React, { useState, useContext, useEffect, useRef } from "react";
 import "./Auth.css";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
@@ -12,6 +12,69 @@ export default function Auth({ onClose, setIsAuthOpen }) {
     const navigate = useNavigate();
 
     const { API_URL, setToken } = useContext(Context);
+
+    const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+    const googleBtnRef = useRef(null);
+    const [googleFailed, setGoogleFailed] = useState(!GOOGLE_CLIENT_ID);
+
+    const handleGoogleCredential = async (resp) => {
+        setLoading(true);
+        try {
+            const response = await axios.post(`${API_URL}/auth/google`, { credential: resp.credential });
+            setToken(response.data.token);
+            localStorage.setItem("token", response.data.token);
+            toast.success("Logged in with Google!");
+            setIsAuthOpen(false);
+            navigate("/");
+        } catch (error) {
+            const message = error.response?.data?.message || "Google sign-in failed";
+            setFormError(message);
+            toast.error(message);
+        } finally {
+            setLoading(false);
+        }
+    };
+    const googleCallbackRef = useRef(handleGoogleCredential);
+    googleCallbackRef.current = handleGoogleCredential;
+
+    useEffect(() => {
+        if (!GOOGLE_CLIENT_ID) return;
+        const init = () => {
+            if (!window.google?.accounts?.id || !googleBtnRef.current) return;
+            window.google.accounts.id.initialize({
+                client_id: GOOGLE_CLIENT_ID,
+                callback: (r) => googleCallbackRef.current(r),
+            });
+            googleBtnRef.current.innerHTML = "";
+            window.google.accounts.id.renderButton(googleBtnRef.current, {
+                theme: "outline",
+                size: "large",
+                text: "continue_with",
+                shape: "rectangular",
+                width: Math.min(Math.max(googleBtnRef.current.offsetWidth, 200), 400),
+            });
+        };
+        if (window.google?.accounts?.id) {
+            init();
+            return;
+        }
+        let script = document.getElementById("google-gsi");
+        if (!script) {
+            script = document.createElement("script");
+            script.id = "google-gsi";
+            script.src = "https://accounts.google.com/gsi/client";
+            script.async = true;
+            script.defer = true;
+            document.head.appendChild(script);
+        }
+        const onError = () => setGoogleFailed(true);
+        script.addEventListener("load", init);
+        script.addEventListener("error", onError);
+        return () => {
+            script.removeEventListener("load", init);
+            script.removeEventListener("error", onError);
+        };
+    }, [GOOGLE_CLIENT_ID]);
 
     const handleClose = () => {
         if (loading) return; // prevent closing mid-submit
@@ -269,33 +332,12 @@ export default function Auth({ onClose, setIsAuthOpen }) {
                 </div>
 
                 <div className="elixir-social-row">
-                    <button type="button" className="elixir-social-btn" disabled={loading}>
-                        <svg width="18" height="18" viewBox="0 0 48 48">
-                            <path
-                                fill="#FFC107"
-                                d="M43.6 20.5H42V20H24v8h11.3C33.9 32.4 29.4 35.5 24 35.5c-6.4 0-11.5-5.1-11.5-11.5S17.6 12.5 24 12.5c2.9 0 5.6 1.1 7.6 2.9l5.7-5.7C33.9 6.5 29.2 4.5 24 4.5 13.2 4.5 4.5 13.2 4.5 24S13.2 43.5 24 43.5 43.5 34.8 43.5 24c0-1.2-.1-2.3-.4-3.5z"
-                            />
-                            <path
-                                fill="#FF3D00"
-                                d="M6.3 14.7l6.6 4.8C14.6 15.9 18.9 12.5 24 12.5c2.9 0 5.6 1.1 7.6 2.9l5.7-5.7C33.9 6.5 29.2 4.5 24 4.5c-7.6 0-14.2 4.3-17.7 10.2z"
-                            />
-                            <path
-                                fill="#4CAF50"
-                                d="M24 43.5c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 34.7 26.7 35.5 24 35.5c-5.4 0-9.8-3.1-11.3-7.4l-6.5 5C9.7 39.1 16.3 43.5 24 43.5z"
-                            />
-                            <path
-                                fill="#1976D2"
-                                d="M43.6 20.5H42V20H24v8h11.3c-.7 2-2 3.7-3.7 4.9l6.2 5.2c-.4.4 6.7-4.9 6.7-15.1 0-1.2-.1-2.3-.4-3.5z"
-                            />
-                        </svg>
-                        GOOGLE
-                    </button>
-                    <button type="button" className="elixir-social-btn" disabled={loading}>
-                        <svg width="16" height="18" viewBox="0 0 384 512" fill="currentColor">
-                            <path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141 4 184.8 4 273.5c0 25.7 4.7 52.3 14.1 79.7 12.4 36.6 57.2 126.4 103.9 124.9 24.5-.6 41.8-17.4 73.7-17.4 30.9 0 46.9 17.4 74.1 17.4 47.1-.7 87.6-82.6 99.4-119.3-63.2-29.8-51-87.4-51.5-90.1zM256.5 84.9c26.6-31.6 24.2-60.4 23.4-70.9-23.5 1.4-50.7 16.2-66.3 34.4-17.2 19.4-27.4 43.4-25.2 70.3 25.6 2 48.9-11.1 68.1-33.8z" />
-                        </svg>
-                        APPLE
-                    </button>
+                    <div ref={googleBtnRef} className="elixir-google-slot" />
+                    {googleFailed && (
+                        <p className="elixir-error" role="alert">
+                            Google sign-in is unavailable right now. Please use email and password.
+                        </p>
+                    )}
                 </div>
 
                 <p className="elixir-footer">

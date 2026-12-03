@@ -12,9 +12,15 @@ const userSchema = new mongoose.Schema({
         unique: true,
         required: true,
     },
+    // Not set for accounts created with Google sign-in
     password: {
         type: String,
-        required: true,
+        required: function () { return !this.googleId; },
+    },
+    googleId: {
+        type: String,
+        index: true,
+        sparse: true,
     },
     cartdata: {
         type: Object,

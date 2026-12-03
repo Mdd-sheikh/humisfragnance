@@ -2,14 +2,14 @@
    Place Order Confirmation — tokens
    --------------------------------------------- */
 .poc-page {
-  --poc-bg: #ffffff;
-  --poc-ring-1: #eef1fe;
-  --poc-ring-2: #c3cdf9;
-  --poc-ring-3: #7c8cef;
-  --poc-ring-4: #3a56e4;
-  --poc-core: #2540d6;
-  --poc-text: #1a1f36;
-  --poc-muted: #6b7280;
+  --poc-bg: var(--bg-primary, #fbf9f9);
+  --poc-ring-1: #fff4d1;
+  --poc-ring-2: #ffe08e;
+  --poc-ring-3: #ecc246;
+  --poc-ring-4: #c9a227;
+  --poc-core: #755b00;
+  --poc-text: #1b1c1c;
+  --poc-muted: #4d4635;
 
   min-height: 100vh;
   width: 100%;
@@ -19,7 +19,7 @@
   justify-content: center;
   gap: 20px;
   background: var(--poc-bg);
-  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-family: var(--font-body, "Inter", sans-serif);
   text-align: center;
   padding: 24px;
   box-sizing: border-box;
@@ -84,7 +84,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 6px 18px rgba(37, 64, 214, 0.35);
+  box-shadow: 0 6px 18px rgba(117, 91, 0, 0.35);
   animation: poc-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 0.3s both;
 }
 
@@ -138,6 +138,7 @@
   font-size: 28px;
   font-weight: 700;
   letter-spacing: -0.02em;
+  font-family: var(--font-heading, "Playfair Display", serif);
   color: var(--poc-text);
 }
 
@@ -166,7 +167,7 @@
 
 .poc-skip:hover {
   transform: translateY(-1px);
-  box-shadow: 0 8px 20px rgba(37, 64, 214, 0.25);
+  box-shadow: 0 8px 20px rgba(117, 91, 0, 0.25);
 }
 
 .poc-skip:focus-visible {
