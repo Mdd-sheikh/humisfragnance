@@ -1,6 +1,7 @@
 import Order from "../models/placeorder.js";
 import Users from "../models/User.js";
 import Product from "../models/attarModel.js";
+import CustomerQuery from "../models/customerQuery.js";
 
 const LOW_STOCK_THRESHOLD = 5;
 const CHART_MONTHS = 6;
@@ -204,5 +205,106 @@ export const getDashboardData = async (req, res) => {
     } catch (error) {
         console.error("getDashboardData error:", error);
         res.status(500).json({ success: false, message: "Failed to load dashboard data" });
+    }
+};
+
+
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * GET /api/dashboard/alerts
+ * Small payload for the admin top bar: things that need the owner's attention.
+ */
+export const getAlerts = async (req, res) => {
+    try {
+        const [newQueries, pendingOrders, lowStock] = await Promise.all([
+            CustomerQuery.countDocuments({ status: "new" }),
+            Order.countDocuments({ orderStatus: "placed" }),
+            Product.countDocuments({
+                isActive: true,
+                $or: [
+                    { "variants.0": { $exists: false }, stock: { $lte: LOW_STOCK_THRESHOLD } },
+                    { variants: { $elemMatch: { stock: { $lte: LOW_STOCK_THRESHOLD } } } },
+                ],
+            }),
+        ]);
+        res.status(200).json({ success: true, alerts: { newQueries, pendingOrders, lowStock } });
+    } catch (error) {
+        console.error("getAlerts error:", error);
+        res.status(500).json({ success: false, message: "Failed to load alerts" });
+    }
+};
+
+/**
+ * GET /api/dashboard/customers?search=&sort=recent|spent|orders&page=&limit=
+ * Customers with their order count and lifetime spend (cancelled / RTO excluded).
+ */
+export const getCustomers = async (req, res) => {
+    try {
+        const page = Math.max(1, Number(req.query.page) || 1);
+        const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 12));
+        const sortKey = { spent: { totalSpent: -1 }, orders: { orders: -1 }, recent: { joinedAt: -1 } }[req.query.sort] ?? { joinedAt: -1 };
+        const search = String(req.query.search ?? "").trim();
+
+        const match = {};
+        if (search) {
+            const rx = new RegExp(escapeRegex(search), "i");
+            match.$or = [{ username: rx }, { email: rx }];
+        }
+
+        const pipeline = [
+            { $match: match },
+            {
+                $lookup: {
+                    from: Order.collection.name,
+                    localField: "_id",
+                    foreignField: "user",
+                    as: "orderDocs",
+                },
+            },
+            {
+                $project: {
+                    username: 1,
+                    email: 1,
+                    joinedAt: "$createdAt",
+                    orders: { $size: "$orderDocs" },
+                    totalSpent: {
+                        $sum: {
+                            $map: {
+                                input: {
+                                    $filter: {
+                                        input: "$orderDocs",
+                                        as: "o",
+                                        cond: { $not: [{ $in: ["$$o.orderStatus", ["cancelled", "rto"]] }] },
+                                    },
+                                },
+                                as: "o",
+                                in: "$$o.totalAmount",
+                            },
+                        },
+                    },
+                    lastOrderAt: { $max: "$orderDocs.createdAt" },
+                },
+            },
+            { $sort: sortKey },
+        ];
+
+        const [customers, totalRow, totalUsers, newThisMonth, buyers] = await Promise.all([
+            Users.aggregate([...pipeline, { $skip: (page - 1) * limit }, { $limit: limit }]),
+            Users.countDocuments(match),
+            Users.countDocuments(),
+            Users.countDocuments({ createdAt: { $gte: new Date(Date.now() - 30 * 86400000) } }),
+            Order.distinct("user"),
+        ]);
+
+        res.status(200).json({
+            success: true,
+            customers,
+            summary: { total: totalUsers, newThisMonth, withOrders: buyers.length },
+            pagination: { total: totalRow, page, limit, totalPages: Math.ceil(totalRow / limit) },
+        });
+    } catch (error) {
+        console.error("getCustomers error:", error);
+        res.status(500).json({ success: false, message: "Failed to load customers" });
     }
 };

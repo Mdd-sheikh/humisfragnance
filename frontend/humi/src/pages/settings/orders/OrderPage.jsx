@@ -1,5 +1,6 @@
 import React, { useContext, useState, useEffect, useCallback } from "react";
 import axios from "axios";
+import { useNavigate, Link } from "react-router-dom";
 import './Order.css'
 import { Context } from "../../../context/Context";
 
@@ -26,6 +27,8 @@ const STEPS = [
 ];
 
 // Filter dropdown options — includes terminal states too
+const shortId = (id = "") => String(id).slice(-8).toUpperCase();
+
 const FILTERS = ["All", ...Object.values(STATUS_LABELS)];
 
 // Statuses that are "in motion" — get a soft pulse on their badge
@@ -155,7 +158,7 @@ function Timeline({ status, placedDate }) {
 // Shows every item (with image), the shipping address, and live courier
 // tracking pulled from GET /order/:id/tracking, in addition to the same
 // progress timeline shown on the current-order card.
-function OrderDetailModal({ order, onClose, tracking, trackingLoading, trackingError }) {
+function OrderDetailModal({ order, onClose, onReorder, tracking, trackingLoading, trackingError }) {
     useEffect(() => {
         const onKeyDown = (e) => {
             if (e.key === "Escape") onClose();
@@ -180,7 +183,7 @@ function OrderDetailModal({ order, onClose, tracking, trackingLoading, trackingE
                 <div className="op-modal-head">
                     <div>
                         <p className="op-eyebrow">Order Details</p>
-                        <p className="op-order-id-sub">Order #{order.id}</p>
+                        <p className="op-order-id-sub">Order #{shortId(order.id)}</p>
                     </div>
                     <button className="op-modal-close" onClick={onClose} aria-label="Close">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
@@ -218,6 +221,12 @@ function OrderDetailModal({ order, onClose, tracking, trackingLoading, trackingE
                                 <span>₹{order.itemsTotal.toFixed(2)}</span>
                             </div>
                         )}
+                        {order.discount > 0 && (
+                            <div className="op-summary-row op-summary-discount">
+                                <span>Discount{order.couponCode ? ` (${order.couponCode})` : ""}</span>
+                                <span>−₹{order.discount.toFixed(2)}</span>
+                            </div>
+                        )}
                         {typeof order.shippingFee === "number" && (
                             <div className="op-summary-row">
                                 <span>Shipping</span>
@@ -225,9 +234,19 @@ function OrderDetailModal({ order, onClose, tracking, trackingLoading, trackingE
                             </div>
                         )}
                         <div className="op-summary-row op-summary-total">
-                            <span>Total paid</span>
+                            <span>{order.paymentStatus === "paid" ? "Total paid" : order.paymentMode === "COD" ? "Pay on delivery" : "Order total"}</span>
                             <span>₹{order.price.toFixed(2)}</span>
                         </div>
+                        {order.paymentMode && (
+                            <div className="op-summary-row">
+                                <span>Payment</span>
+                                <span>
+                                    {order.paymentMode === "COD" ? "Cash on delivery" : "Online"}
+                                    {" · "}
+                                    {order.paymentStatus === "paid" ? "Paid" : order.paymentStatus === "failed" ? "Failed" : order.paymentStatus === "refunded" ? "Refunded" : "Pending"}
+                                </span>
+                            </div>
+                        )}
                     </div>
 
                     {/* ---- Shipping address ---- */}
@@ -307,6 +326,20 @@ function OrderDetailModal({ order, onClose, tracking, trackingLoading, trackingE
                         <p className="op-modal-block-title">Order progress</p>
                         <Timeline status={liveStatus} placedDate={order.date} />
                     </div>
+
+                    <div className="op-modal-actions">
+                        <button type="button" className="op-btn op-btn--primary" onClick={() => onReorder(order)}>
+                            Buy these again
+                        </button>
+                        <button
+                            type="button"
+                            className="op-btn"
+                            onClick={() => navigator.clipboard?.writeText(order.id)}
+                        >
+                            Copy order ID
+                        </button>
+                        <Link to="/contact" className="op-btn">Need help?</Link>
+                    </div>
                 </div>
             </div>
         </div>
@@ -319,7 +352,9 @@ function OrderPage() {
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
-    const { API_URL, token } = useContext(Context);
+    const { API_URL, token, products, addToCart } = useContext(Context);
+    const navigate = useNavigate();
+    const [search, setSearch] = useState("");
 
     // ---- Order detail modal state ----
     const [selectedOrder, setSelectedOrder] = useState(null);
@@ -354,6 +389,7 @@ function OrderPage() {
                         // product images/prices — each order item already carries
                         // these from checkout.
                         products: (o.items || []).map((it) => ({
+                            productId: it.product?._id || it.product,
                             name: it.name,
                             image: it.image,
                             size: it.size,
@@ -365,6 +401,10 @@ function OrderPage() {
                         itemsTotal: typeof o.itemsTotal === "number" ? o.itemsTotal : undefined,
                         shippingFee: typeof o.shippingFee === "number" ? o.shippingFee : undefined,
                         shippingAddress: o.shippingAddress || null,
+                        discount: typeof o.discount === "number" ? o.discount : 0,
+                        couponCode: o.couponCode,
+                        paymentMode: o.paymentMode,
+                        paymentStatus: o.paymentStatus,
                     }));
                     setOrders(mapped);
                 } else {
@@ -421,6 +461,27 @@ function OrderPage() {
         setTrackingError("");
     }, []);
 
+    // put the items of a past order back in the bag (current price/stock is re-checked at checkout)
+    const reorder = useCallback(
+        (order) => {
+            let added = 0;
+            (order.products || []).forEach((p) => {
+                const product = products.find((x) => x.id === String(p.productId));
+                if (product) {
+                    addToCart(product, p.quantity || 1);
+                    added += 1;
+                }
+            });
+            if (added === 0) {
+                setTrackingError("Those products are no longer available.");
+                return;
+            }
+            closeOrder();
+            navigate("/cart");
+        },
+        [products, addToCart, navigate, closeOrder]
+    );
+
     const handleRowKeyDown = (e, order) => {
         if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
@@ -454,6 +515,7 @@ function OrderPage() {
             <div className="op-root op-order-page">
                 <section className="op-card">
                     <p className="op-empty">You haven't placed any orders yet.</p>
+                    <Link to="/shop" className="op-btn op-btn--primary" style={{ display: "inline-block", marginTop: 12 }}>Start shopping</Link>
                 </section>
             </div>
         );
@@ -463,9 +525,16 @@ function OrderPage() {
     const currentOrder =
         orders.find((o) => !["Delivered", "Cancelled", "RTO"].includes(o.status)) || orders[0];
 
+    const q = search.trim().toLowerCase();
     const history = orders
         .filter((o) => o.id !== currentOrder.id)
-        .filter((o) => filter === "All" || o.status === filter);
+        .filter((o) => filter === "All" || o.status === filter)
+        .filter(
+            (o) =>
+                !q ||
+                shortId(o.id).toLowerCase().includes(q) ||
+                (o.products || []).some((p) => p.name?.toLowerCase().includes(q))
+        );
 
     const firstProduct = currentOrder.products?.[0];
     const extraCount = (currentOrder.products?.length || 0) - 1;
@@ -477,7 +546,7 @@ function OrderPage() {
                     <p className="op-eyebrow">Current Order</p>
                     <StatusBadge status={currentOrder.status} />
                 </div>
-                <p className="op-order-id-sub">Order #{currentOrder.id}</p>
+                <p className="op-order-id-sub">Order #{shortId(currentOrder.id)}</p>
 
                 {firstProduct && (
                     <div
@@ -548,6 +617,15 @@ function OrderPage() {
                 </div>
             </div>
 
+            <input
+                className="op-search"
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search by order number or product"
+                aria-label="Search orders"
+            />
+
             <div className="op-order-list">
                 {history.length === 0 && <p className="op-empty">No orders match this filter.</p>}
                 {history.map((o, i) => (
@@ -562,7 +640,7 @@ function OrderPage() {
                     >
                         <Thumb />
                         <div className="op-order-info">
-                            <p className="op-order-num">#{o.id}</p>
+                            <p className="op-order-num">#{shortId(o.id)}</p>
                             <p className="op-order-meta">
                                 {o.date} &middot; {o.items} {o.items === 1 ? "item" : "items"}
                             </p>
@@ -579,6 +657,7 @@ function OrderPage() {
                 <OrderDetailModal
                     order={selectedOrder}
                     onClose={closeOrder}
+                    onReorder={reorder}
                     tracking={tracking}
                     trackingLoading={trackingLoading}
                     trackingError={trackingError}

@@ -1181,3 +1181,44 @@
     font-size: 14px;
   }
 }
+/* ---- order page upgrades: search, modal actions, discount row ---- */
+.op-search {
+  width: 100%;
+  margin: 0 0 14px;
+  padding: 11px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-card);
+  font: 500 0.9rem var(--font-body);
+  color: var(--text-primary);
+}
+.op-search:focus-visible { outline: 2px solid var(--color-primary-light); outline-offset: 1px; }
+
+.op-summary-discount { color: var(--success); }
+
+.op-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-color);
+}
+.op-btn {
+  flex: 1 1 auto;
+  text-align: center;
+  padding: 11px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font: 700 0.82rem var(--font-body);
+  text-decoration: none;
+  cursor: pointer;
+}
+.op-btn:hover { border-color: var(--color-primary-light); }
+.op-btn--primary { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+.op-btn--primary:hover { background: var(--color-primary-dark); }
+
+@media (max-width: 560px) {
+  .op-modal-actions .op-btn { flex-basis: 100%; }
+}

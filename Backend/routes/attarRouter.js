@@ -1,4 +1,5 @@
 import express from "express";
+import adminAuth from "../middleware/adminAuth.js";
 import { upload,createAttarproduct,
     getAttarproduct,
     getSingleAttarproduct,
@@ -8,12 +9,12 @@ import { upload,createAttarproduct,
 
 const Attarrouter = express.Router();
 
-Attarrouter.post("/create", upload.array("images", 5), createAttarproduct);
+Attarrouter.post("/create", adminAuth, upload.array("images", 5), createAttarproduct);
 Attarrouter.get("/get", getAttarproduct);
-Attarrouter.get("/getallatter", getAllAttarproduct);
+Attarrouter.get("/getallatter", adminAuth, getAllAttarproduct);
 Attarrouter.get("/:id", getSingleAttarproduct);
-// Admin panel has no login, so edit/delete are not token-protected (same as create).
-Attarrouter.put("/:id", upload.array("images", 5), updateAttarproduct);
-Attarrouter.delete("/:id", deleteAttarproduct);
+// Admin-only writes: require the admin token from POST /api/admin/login.
+Attarrouter.put("/:id", adminAuth, upload.array("images", 5), updateAttarproduct);
+Attarrouter.delete("/:id", adminAuth, deleteAttarproduct);
 
 export default Attarrouter;

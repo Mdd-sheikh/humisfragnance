@@ -19,6 +19,7 @@ import {
     SlidersHorizontal,
     Package,
 } from "lucide-react";
+import axios from "axios";
 import { Context } from "../../context/Context";
 import CustomerQueries from "./CustomerQueries";
 import "./Dashboard.css";
@@ -64,9 +65,7 @@ const Dashboard = () => {
         setLoading(true);
         setError(null);
         try {
-            const res = await fetch(`${API_URL}/api/dashboard`);
-            if (!res.ok) throw new Error("Failed to load dashboard data");
-            const data = await res.json();
+            const { data } = await axios.get(`${API_URL}/api/dashboard`);
             setStats(data.stats ?? null);
             setMonthlyRevenue(data.monthlyRevenue ?? []);
             setRecentOrders(data.recentOrders ?? []);

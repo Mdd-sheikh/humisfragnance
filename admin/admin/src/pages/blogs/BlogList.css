@@ -1,0 +1,119 @@
+.page-head__actions { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+
+.toolbar__group { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+
+.select {
+    padding: 0.5rem 0.7rem;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--bg-card);
+    font: 600 0.82rem var(--font-body);
+    color: var(--text-primary);
+    cursor: pointer;
+}
+.select:focus-visible { outline: 2px solid var(--color-primary-light); outline-offset: 1px; }
+
+.post-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 1.1rem;
+}
+
+.post-card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transition: box-shadow 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
+}
+.post-card:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); }
+.post-card.is-busy { opacity: 0.6; pointer-events: none; }
+
+.post-card__media { position: relative; aspect-ratio: 16 / 9; background: var(--bg-surface); }
+.post-card__media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.post-card__noimg { width: 100%; height: 100%; background: repeating-linear-gradient(45deg, var(--bg-surface), var(--bg-surface) 10px, var(--bg-secondary) 10px, var(--bg-secondary) 20px); }
+.post-card__badges { position: absolute; top: 0.6rem; left: 0.6rem; display: flex; gap: 0.35rem; flex-wrap: wrap; }
+
+.pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    background: rgba(255, 255, 255, 0.95);
+    box-shadow: var(--shadow-sm);
+}
+.pill--live { color: var(--success); }
+.pill--draft { color: var(--text-secondary); }
+.pill--gold { background: var(--color-primary-light); color: var(--color-primary-dark); }
+
+.post-card__body { padding: 1rem 1.1rem 0.6rem; flex: 1; }
+.post-card__cat {
+    margin: 0 0 0.3rem;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-primary);
+}
+.post-card__title {
+    margin: 0 0 0.4rem;
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+.post-card__excerpt {
+    margin: 0 0 0.7rem;
+    font-size: 0.84rem;
+    line-height: 1.5;
+    color: var(--text-secondary);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.post-card__meta {
+    display: flex;
+    gap: 0.9rem;
+    margin: 0;
+    font-size: 0.74rem;
+    color: var(--text-secondary);
+}
+.post-card__meta span { display: inline-flex; align-items: center; gap: 0.25rem; }
+
+.post-card__actions,
+.post-card__confirm {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.7rem 1.1rem 0.9rem;
+    border-top: 1px solid var(--border-color);
+    margin-top: 0.7rem;
+}
+.post-card__actions .icon-action:nth-of-type(1) { margin-left: auto; }
+.post-card__confirm { font-size: 0.82rem; color: var(--error); font-weight: 600; flex-wrap: wrap; }
+.post-card__confirm span { flex: 1; min-width: 150px; }
+
+.icon-action {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-card);
+    color: var(--text-secondary);
+    cursor: pointer;
+    text-decoration: none;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.icon-action:hover { background: var(--bg-secondary); color: var(--color-primary-dark); border-color: var(--color-primary-light); }
+.icon-action.is-on { background: rgba(201, 162, 39, 0.2); color: var(--color-primary-dark); border-color: var(--color-primary-light); }
+.icon-action.is-on svg { fill: var(--color-primary-light); }
+.icon-action--danger:hover { background: #ffdad6; color: var(--error); border-color: var(--error); }
+.icon-action:disabled { opacity: 0.5; cursor: not-allowed; }
+.icon-action:focus-visible { outline: 2px solid var(--color-primary-light); outline-offset: 2px; }

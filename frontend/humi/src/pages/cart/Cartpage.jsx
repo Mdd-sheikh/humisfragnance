@@ -4,49 +4,63 @@ import { useContext } from "react";
 import { Context } from "../../context/Context";
 import { toast } from "react-toastify";
 import axios from "axios";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import useQuote from "./useQuote";
 
-const TAX_RATE = 0.08; // 8% — adjust to your actual tax rule
-
-function formatUSD(amount) {
-  return `₹${amount.toFixed(2)}`;
+function formatINR(amount) {
+  const n = Number(amount) || 0;
+  return `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 }
 
+const STEPS = ["Bag", "Address", "Payment"];
 
 /**
-* Full checkout flow: Shopping Bag -> Shipping Address.
-* Cart data comes entirely from Context (cartItems/cartCount/cartTotal) —
-* nothing here is hardcoded.
-*
-* Note: this context stores cart as { [productId]: qty } and rebuilds
-* cartItems by looking each id up in PRODUCTS. That means anything
-* passed to addToCart() must already exist in PRODUCTS, or it will be
-* silently dropped from cartItems (see the .filter(Boolean) in context.jsx).
-*/
-// adjust path
-
+ * Full checkout flow: Shopping Bag -> Shipping Address -> Payment.
+ * Totals (discount, shipping, grand total) come from the server's /order/quote, the same
+ * function that prices the real order, so the shopper never sees a number they won't be charged.
+ */
 export default function CartPage() {
   const [step, setStep] = useState("cart");
   const [checkoutData, setCheckoutData] = useState(null);
 
-  // NEW: promo/discount lives here so it survives cart -> address -> payment
-  const [promo, setPromo] = useState({ code: "", discount: 0 });
+  // the applied coupon code survives cart -> address -> payment (the server re-validates it)
+  const [promoCode, setPromoCode] = useState("");
+
+  const stepIndex = step === "cart" ? 0 : step === "address" ? 1 : 2;
+
+  // always start each step at the top (matters on phones)
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [step]);
 
   return (
     <div className="cart-page">
+      <ol className="checkout-steps" aria-label="Checkout progress">
+        {STEPS.map((label, i) => (
+          <li
+            key={label}
+            className={`checkout-steps__item${i === stepIndex ? " is-current" : ""}${i < stepIndex ? " is-done" : ""}`}
+            aria-current={i === stepIndex ? "step" : undefined}
+          >
+            <span className="checkout-steps__dot">{i < stepIndex ? "✓" : i + 1}</span>
+            <span className="checkout-steps__label">{label}</span>
+          </li>
+        ))}
+      </ol>
+
       {step === "cart" && (
         <ShoppingBag
           onCheckout={() => setStep("address")}
-          promo={promo}
-          setPromo={setPromo}
+          promoCode={promoCode}
+          setPromoCode={setPromoCode}
         />
       )}
       {step === "address" && (
         <AddressStep
           onBack={() => setStep("cart")}
+          promoCode={promoCode}
           onContinue={(data) => {
-            // NEW: carry the promo forward into checkoutData
-            setCheckoutData({ ...data, promo });
+            setCheckoutData({ ...data, promoCode });
             setStep("payment");
           }}
         />
@@ -55,11 +69,67 @@ export default function CartPage() {
         <PaymentPage
           checkoutData={checkoutData}
           onBack={() => setStep("address")}
-          onPlaced={() => setStep("cart")} // or navigate to an order confirmation page
         />
       )}
+    </div>
+  );
+}
 
+/* ============================================================
+   Shared: price breakdown + free-shipping progress
+   ============================================================ */
 
+function FreeShippingBar({ quote }) {
+  if (!quote) return null;
+  const { freeShippingThreshold: goal, freeShippingRemaining: left, itemsTotal } = quote;
+  const pct = Math.min(100, Math.round((itemsTotal / goal) * 100));
+  return (
+    <div className="ship-bar">
+      <p className="ship-bar__text">
+        {left > 0 ? (
+          <>Add <strong>{formatINR(left)}</strong> more for <strong>free shipping</strong></>
+        ) : (
+          <>🎉 You've unlocked <strong>free shipping</strong></>
+        )}
+      </p>
+      <div className="ship-bar__track" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+        <div className="ship-bar__fill" style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function PriceRows({ quote, loading, fallbackSubtotal }) {
+  const subtotal = quote?.itemsTotal ?? fallbackSubtotal;
+  return (
+    <div className={`price-rows${loading ? " is-loading" : ""}`}>
+      <div className="order-summary__row">
+        <span>Subtotal</span>
+        <span>{formatINR(subtotal)}</span>
+      </div>
+
+      {quote?.discount > 0 && (
+        <div className="order-summary__row order-summary__row--discount">
+          <span>Discount{quote.coupon ? ` (${quote.coupon.code})` : ""}</span>
+          <span>−{formatINR(quote.discount)}</span>
+        </div>
+      )}
+
+      <div className="order-summary__row">
+        <span>Shipping</span>
+        {quote ? (
+          <span className={quote.shippingFee === 0 ? "price-free" : undefined}>
+            {quote.shippingFee === 0 ? "Free" : formatINR(quote.shippingFee)}
+          </span>
+        ) : (
+          <span className="order-summary__note">Calculating…</span>
+        )}
+      </div>
+
+      <div className="order-summary__total">
+        <span>Total</span>
+        <span>{quote ? formatINR(quote.totalAmount) : "—"}</span>
+      </div>
     </div>
   );
 }
@@ -68,34 +138,50 @@ export default function CartPage() {
    Step 1 — Shopping Bag
    ============================================================ */
 
-function ShoppingBag({ onCheckout, promo, setPromo }) {
-  const { cartItems, cartCount, cartTotal, updateQty, removeFromCart } =
+function ShoppingBag({ onCheckout, promoCode, setPromoCode }) {
+  const { cartItems, cartCount, cartTotal, updateQty, removeFromCart, API_URL } =
     useContext(Context);
 
-  // NEW: promoInput is just the text box; the actual applied code/discount
-  // now lives in the `promo` prop lifted up to CartPage.
-  const [promoInput, setPromoInput] = useState(promo.code || "");
-  const [promoStatus, setPromoStatus] = useState(promo.code ? "applied" : null); // null | "applied" | "invalid"
+  const { quote, loading: quoting, error: quoteError } = useQuote(API_URL, cartItems, promoCode);
 
-  const subtotal = cartTotal;
-  const discount = promo.discount; // NEW: read from lifted state
-  const tax = subtotal * TAX_RATE;
-  const total = Math.max(0, subtotal - discount + tax);
+  const [promoInput, setPromoInput] = useState(promoCode || "");
+  const [offers, setOffers] = useState([]);
 
-  const handleApplyPromo = (e) => {
-    e.preventDefault();
-    const code = promoInput.trim().toUpperCase();
-    if (!code) return;
+  // advertised offers (live coupons the owner has published)
+  useEffect(() => {
+    let cancelled = false;
+    axios
+      .get(`${API_URL}/coupon/public`)
+      .then((res) => !cancelled && setOffers(res.data?.coupons ?? []))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [API_URL]);
 
-    // Mock validation — replace with a real promo-code API call.
-    if (code === "SAVE10") {
-      setPromo({ code, discount: subtotal * 0.1 }); // NEW: write to lifted state
-      setPromoStatus("applied");
-    } else {
-      setPromo({ code: "", discount: 0 }); // NEW: clear lifted state on invalid code
-      setPromoStatus("invalid");
+  // if the server rejects the applied code (expired, min order no longer met), drop it and say why
+  useEffect(() => {
+    if (promoCode && quote?.couponError) {
+      toast.error(quote.couponError);
+      setPromoCode("");
     }
+  }, [quote, promoCode, setPromoCode]);
+
+  const applyCode = (raw) => {
+    const code = String(raw || "").trim().toUpperCase();
+    if (!code) return;
+    setPromoCode(code);
+    setPromoInput(code);
   };
+
+  const removeCode = () => {
+    setPromoCode("");
+    setPromoInput("");
+  };
+
+  const applied = promoCode && quote?.coupon?.code === promoCode;
+  const invalid = promoCode && quote?.couponError;
+  const canCheckout = cartItems.length > 0 && !quoteError && !quoting && !!quote;
 
   return (
     <div className="bag-layout">
@@ -113,135 +199,138 @@ function ShoppingBag({ onCheckout, promo, setPromo }) {
             <p className="bag-empty__hint">
               Items you add to your bag will show up here.
             </p>
+            <Link to="/shop" className="bag-empty__cta">Continue shopping</Link>
           </div>
         ) : (
-          <ul className="bag-list">
-            {cartItems.map((item) => (
-              <li key={item.id} className="bag-item">
-                <div className="bag-item__media">
-                  <img src={item.image} alt={item.name} />
-                </div>
+          <>
+            <FreeShippingBar quote={quote} />
 
-                <div className="bag-item__info">
-                  <div className="bag-item__top">
-                    <h3 className="bag-item__name">{item.name}</h3>
-                    <span className="bag-item__price">
-                      {formatUSD(item.price)}
-                    </span>
+            <ul className="bag-list">
+              {cartItems.map((item) => (
+                <li key={item.id} className="bag-item">
+                  <div className="bag-item__media">
+                    <img src={item.image} alt={item.name} />
                   </div>
-                  {(item.variant || item.notes) && (
+
+                  <div className="bag-item__info">
+                    <div className="bag-item__top">
+                      <h3 className="bag-item__name">{item.name}</h3>
+                      <span className="bag-item__price">
+                        {formatINR(item.price * item.qty)}
+                      </span>
+                    </div>
                     <p className="bag-item__variant">
-                      {item.variant || item.notes}
+                      {item.variant || item.notes ? `${item.variant || item.notes} · ` : ""}
+                      {formatINR(item.price)} each
                     </p>
-                  )}
 
-                  <div className="bag-item__actions">
-                    <div className="qty-stepper">
-                      <button
-                        type="button"
-                        onClick={() => updateQty(item.id, item.qty - 1)}
-                        aria-label={`Decrease quantity of ${item.name}`}
-                      >
-                        −
-                      </button>
-                      <span>{String(item.qty).padStart(2, "0")}</span>
-                      <button
-                        type="button"
-                        onClick={() => updateQty(item.id, item.qty + 1)}
-                        aria-label={`Increase quantity of ${item.name}`}
-                      >
-                        +
-                      </button>
-                    </div>
+                    <div className="bag-item__actions">
+                      <div className="qty-stepper">
+                        <button
+                          type="button"
+                          onClick={() => updateQty(item.id, item.qty - 1)}
+                          disabled={item.qty <= 1}
+                          aria-label={`Decrease quantity of ${item.name}`}
+                        >
+                          −
+                        </button>
+                        <span>{String(item.qty).padStart(2, "0")}</span>
+                        <button
+                          type="button"
+                          onClick={() => updateQty(item.id, item.qty + 1)}
+                          aria-label={`Increase quantity of ${item.name}`}
+                        >
+                          +
+                        </button>
+                      </div>
 
-                    <div className="bag-item__links">
-                      <button
-                        type="button"
-                        className="bag-item__link"
-                        onClick={() => removeFromCart(item.id)}
-                      >
-                        <TrashIcon /> Remove
-                      </button>
+                      <div className="bag-item__links">
+                        <button
+                          type="button"
+                          className="bag-item__link"
+                          onClick={() => removeFromCart(item.id)}
+                        >
+                          <TrashIcon /> Remove
+                        </button>
+                      </div>
                     </div>
                   </div>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
+                </li>
+              ))}
+            </ul>
 
-        {cartItems.length > 0 && (
-          <form className="promo" onSubmit={handleApplyPromo}>
-            <label className="promo__label" htmlFor="promo-code">
-              Promotional Code
-            </label>
-            <div className="promo__row">
-              <input
-                id="promo-code"
-                type="text"
-                value={promoInput}
-                onChange={(e) => {
-                  setPromoInput(e.target.value);
-                  setPromoStatus(null);
-                }}
-                placeholder="Enter code"
-              />
-              <button type="submit">Apply</button>
-            </div>
-            {promoStatus === "applied" && (
-              <p className="promo__message promo__message--ok">
-                Promo code applied.
-              </p>
-            )}
-            {promoStatus === "invalid" && (
-              <p className="promo__message promo__message--error">
-                That code isn't valid.
-              </p>
-            )}
-          </form>
+            <section className="promo" aria-label="Promotional code">
+              <label className="promo__label" htmlFor="promo-code">
+                Promotional Code
+              </label>
+
+              {applied ? (
+                <div className="promo__applied">
+                  <span>
+                    <strong>{promoCode}</strong> applied — you save {formatINR(quote.discount)}
+                  </span>
+                  <button type="button" onClick={removeCode}>Remove</button>
+                </div>
+              ) : (
+                <form
+                  className="promo__row"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    applyCode(promoInput);
+                  }}
+                >
+                  <input
+                    id="promo-code"
+                    type="text"
+                    value={promoInput}
+                    onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+                    placeholder="Enter code"
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                    maxLength={20}
+                  />
+                  <button type="submit" disabled={!promoInput.trim()}>Apply</button>
+                </form>
+              )}
+
+              {invalid && <p className="promo__message promo__message--error">{quote.couponError}</p>}
+
+              {!applied && offers.length > 0 && (
+                <ul className="offers" aria-label="Available offers">
+                  {offers.map((o) => (
+                    <li key={o.code}>
+                      <button type="button" className="offer" onClick={() => applyCode(o.code)}>
+                        <span className="offer__code">{o.code}</span>
+                        <span className="offer__text">
+                          {o.description ||
+                            (o.type === "percent" ? `${o.value}% off` : `${formatINR(o.value)} off`)}
+                          {o.minOrder > 0 && ` · min ${formatINR(o.minOrder)}`}
+                        </span>
+                        <span className="offer__apply">Tap to apply</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </>
         )}
       </div>
 
-      {/* Order summary + checkout button only ever render when there's
-          something in the bag */}
       {cartItems.length > 0 && (
         <aside className="bag-sidebar">
           <div className="order-summary">
             <h2 className="order-summary__title">Order Summary</h2>
 
-            <div className="order-summary__row">
-              <span>Subtotal</span>
-              <span>{formatUSD(subtotal)}</span>
-            </div>
+            <PriceRows quote={quote} loading={quoting} fallbackSubtotal={cartTotal} />
 
-            {discount > 0 && (
-              <div className="order-summary__row order-summary__row--discount">
-                <span>Discount</span>
-                <span>−{formatUSD(discount)}</span>
-              </div>
-            )}
-
-            <div className="order-summary__row">
-              <span>Shipping (Standard)</span>
-              <span className="order-summary__note">
-                Calculated at next step
-              </span>
-            </div>
-
-            <div className="order-summary__row">
-              <span>Tax</span>
-              <span>{formatUSD(tax)}</span>
-            </div>
-
-            <div className="order-summary__total">
-              <span>Total</span>
-              <span>{formatUSD(total)}</span>
-            </div>
+            {quoteError && <p className="promo__message promo__message--error">{quoteError}</p>}
 
             <button
               type="button"
               className="order-summary__checkout"
               onClick={onCheckout}
+              disabled={!canCheckout}
             >
               Proceed to Checkout
             </button>
@@ -251,6 +340,19 @@ function ShoppingBag({ onCheckout, promo, setPromo }) {
             </p>
           </div>
         </aside>
+      )}
+
+      {/* phones: a sticky bar keeps the total and checkout button always in reach */}
+      {cartItems.length > 0 && (
+        <div className="mobile-checkout">
+          <div className="mobile-checkout__sum">
+            <span>Total</span>
+            <strong>{quote ? formatINR(quote.totalAmount) : "—"}</strong>
+          </div>
+          <button type="button" onClick={onCheckout} disabled={!canCheckout}>
+            Checkout
+          </button>
+        </div>
       )}
     </div>
   );
@@ -308,7 +410,7 @@ function AddressStep({ onBack, onContinue }) {
     city: "",
     state: "",
     postalCode: "",
-    country: "United States",
+    country: "India",
   });
   const [errors, setErrors] = useState({});
 
@@ -348,7 +450,7 @@ function AddressStep({ onBack, onContinue }) {
           city: "",
           state: "",
           postalCode: "",
-          country: "United States",
+          country: "India",
         });
         setShowForm(false);
 
@@ -453,10 +555,10 @@ function AddressStep({ onBack, onContinue }) {
               <label className="field">
                 <span className="field__label">Country</span>
                 <select value={form.country} onChange={update("country")}>
+                  <option>India</option>
                   <option>United States</option>
                   <option>Canada</option>
                   <option>United Kingdom</option>
-                  <option>India</option>
                   <option>Australia</option>
                 </select>
               </label>
@@ -491,52 +593,6 @@ function Field({ label, error, full, ...inputProps }) {
   );
 }
 
-/* ============================================================
-   Step 3 — Placeholder confirmation (wire up your payment step here)
-   ============================================================ */
-
-function OrderConfirmation({ shippingAddress, onBackToBag }) {
-  const { cartTotal, setCart } = useContext(Context);
-  const tax = cartTotal * TAX_RATE;
-  const total = cartTotal + tax;
-
-  return (
-    <div className="confirmation">
-      <h1 className="confirmation__title">Almost there</h1>
-      <p className="confirmation__text">
-        Your address is saved. This is where you'd hand off to your payment
-        provider (Stripe, Razorpay, etc.) — plug that in here.
-      </p>
-
-      {shippingAddress && (
-        <div className="confirmation__address">
-          <strong>{shippingAddress.fullName}</strong>
-          <span>{shippingAddress.line1}</span>
-          {shippingAddress.line2 && <span>{shippingAddress.line2}</span>}
-          <span>
-            {shippingAddress.city}, {shippingAddress.state}{" "}
-            {shippingAddress.postalCode}
-          </span>
-          <span>{shippingAddress.country}</span>
-        </div>
-      )}
-
-      <p className="confirmation__total">Order total: {formatUSD(total)}</p>
-
-      <button
-        type="button"
-        className="confirmation__done"
-        onClick={() => {
-          setCart({});
-          onBackToBag();
-        }}
-      >
-        Place Order
-      </button>
-    </div>
-  );
-}
-
 /*==========================================payment page ===========================*/
 
 /* ============================================================
@@ -549,11 +605,10 @@ function PaymentPage({ checkoutData, onBack }) {
   const [placing, setPlacing] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState("upi"); // "cod" | "upi" | "card"
 
-  // NEW: pull the promo carried over from ShoppingBag via checkoutData
-  const discount = checkoutData?.promo?.discount || 0;
-  const promoCode = checkoutData?.promo?.code || undefined;
-  const tax = Math.max(0, cartTotal - discount) * TAX_RATE;
-  const finalTotal = Math.max(0, cartTotal - discount + tax);
+  // the coupon chosen in the bag; the server re-validates it when the order is created
+  const promoCode = checkoutData?.promoCode || undefined;
+  const { quote, loading: quoting, error: quoteError } = useQuote(API_URL, cartItems, promoCode);
+  const canPay = !!quote && !quoting && !quoteError;
 
   useEffect(() => {
     const script = document.createElement("script");
@@ -897,39 +952,29 @@ function PaymentPage({ checkoutData, onBack }) {
           </div>
         </div>
 
-        {/* NEW: order breakdown so the discount is visible on the payment step too */}
+        {/* order breakdown: identical numbers to what the server will charge */}
         <div className="order-summary" style={{ marginTop: "16px" }}>
-          <div className="order-summary__row">
-            <span>Subtotal</span>
-            <span>{formatUSD(cartTotal)}</span>
-          </div>
-
-          {discount > 0 && (
-            <div className="order-summary__row order-summary__row--discount">
-              <span>Discount{promoCode ? ` (${promoCode})` : ""}</span>
-              <span>−{formatUSD(discount)}</span>
-            </div>
-          )}
-
-          <div className="order-summary__row">
-            <span>Tax</span>
-            <span>{formatUSD(tax)}</span>
-          </div>
+          <PriceRows quote={quote} loading={quoting} fallbackSubtotal={cartTotal} />
+          {quoteError && <p className="promo__message promo__message--error">{quoteError}</p>}
         </div>
 
-        <p className="confirmation__total">Order total: {formatUSD(finalTotal)}</p>
+        <ul className="pay-assure">
+          <li><LockIcon /> Payments secured by Razorpay</li>
+          <li>↩ Easy support if anything goes wrong</li>
+          {paymentMethod === "cod" && <li>💵 Keep exact change ready for the courier</li>}
+        </ul>
 
         <button
           type="button"
           className="address-form__submit"
           onClick={handlePlaceOrder}
-          disabled={placing}
+          disabled={placing || !canPay}
         >
           {placing
             ? "Processing..."
             : paymentMethod === "cod"
-              ? "Place Order (COD)"
-              : "Place Order & Pay"}
+              ? `Place Order (COD) · ${quote ? formatINR(quote.totalAmount) : ""}`
+              : `Pay ${quote ? formatINR(quote.totalAmount) : ""} securely`}
         </button>
       </div>
     </div>

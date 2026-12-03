@@ -1,4 +1,5 @@
 import express from "express";
+import adminAuth from "../middleware/adminAuth.js";
 import {
     createQuery,
     getQueries,
@@ -11,9 +12,9 @@ const queryRouter = express.Router();
 // Public: the shop's contact form
 queryRouter.post("/create", createQuery);
 
-// Admin panel (no login in the admin app yet, same as the other admin routes)
-queryRouter.get("/getall", getQueries);
-queryRouter.patch("/:id/status", updateQueryStatus);
-queryRouter.delete("/:id", deleteQuery);
+// Admin panel (requires admin login)
+queryRouter.get("/getall", adminAuth, getQueries);
+queryRouter.patch("/:id/status", adminAuth, updateQueryStatus);
+queryRouter.delete("/:id", adminAuth, deleteQuery);
 
 export default queryRouter;

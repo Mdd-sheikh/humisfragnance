@@ -6,8 +6,8 @@
   /* Brand */
 
   
-  color-scheme: light dark;
-  color: rgba(255, 255, 255, 0.87);
+  color-scheme: light;
+  color: #1b1c1c;
 
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -71,7 +71,8 @@
 
   /* Font Family */
   --font-heading: "Playfair Display", serif;
-  --font-body: "Inter", sans-serif;
+  --font-display: "Fraunces", Georgia, serif;
+  --font-body: "Manrope", -apple-system, "Segoe UI", sans-serif;
 
   /* Display */
   --display-lg-size: 48px;
@@ -154,7 +155,13 @@
   --transition-slow: 0.5s ease;
 }
 
+* {
+  box-sizing: border-box;
+}
+
 body {
   margin: 0;
   background: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-body);
 }

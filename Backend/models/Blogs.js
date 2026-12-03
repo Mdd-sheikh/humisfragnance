@@ -81,6 +81,7 @@ const BlogPostSchema = new Schema(
 
     author: { type: String, default: "Humi's Fragrance" },
     published: { type: Boolean, default: true, index: true },
+    views: { type: Number, default: 0, min: 0 },
   },
   { timestamps: true }
 );
@@ -92,6 +93,12 @@ BlogPostSchema.virtual("url").get(function () {
 // Convenience virtual: first image = the "cover" used in cards/listings
 BlogPostSchema.virtual("coverImage").get(function () {
   return this.images?.[0] || null;
+});
+
+// Rough reading time (minutes) from the plain-text content, ~200 words/minute
+BlogPostSchema.virtual("readingTime").get(function () {
+  const words = (this.content || "").trim().split(/\s+/).filter(Boolean).length;
+  return Math.max(1, Math.ceil(words / 200));
 });
 
 BlogPostSchema.set("toJSON", { virtuals: true });

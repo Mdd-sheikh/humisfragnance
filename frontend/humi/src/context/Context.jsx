@@ -6,7 +6,7 @@ export const Context = createContext(null);
 
 const ContextProvider = ({ children }) => {
 
-    const API_URL = "https://humisfragnance-6.onrender.com/api";  // for global url 
+    const API_URL = import.meta.env.VITE_API_URL || "https://humisfragnance-6.onrender.com/api";  // set VITE_API_URL in .env.local to use a local backend
 
     const [token, setToken] = useState(localStorage.getItem("token") || null);
     const [cart, setCart] = useState({}); // { [productId]: { ...product, qty } } — local display shape

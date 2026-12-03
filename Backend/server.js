@@ -11,6 +11,8 @@ import placeorderRouter from './routes/placeorderRouter.js';
 import BlogRoute from './routes/BlogRoute.js';
 import dashboardRouter from './routes/dashboardRouter.js';
 import queryRouter from './routes/queryRouter.js';
+import adminRouter from './routes/adminRouter.js';
+import couponRouter from './routes/couponRouter.js';
 
 dotenv.config()
 
@@ -32,6 +34,8 @@ app.use("/api/order", placeorderRouter);
 app.use("/api/blog",BlogRoute)
 app.use("/api/dashboard", dashboardRouter);
 app.use("/api/query", queryRouter);
+app.use("/api/admin", adminRouter);
+app.use("/api/coupon", couponRouter);
 
 
 

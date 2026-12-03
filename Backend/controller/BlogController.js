@@ -50,6 +50,71 @@ const deleteMultipleFromCloudinary = async (images = []) => {
     );
 };
 
+const parseKeywords = (value) => {
+    if (Array.isArray(value)) return value;
+    try {
+        const parsed = JSON.parse(value);
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return String(value || "").split(",").map((k) => k.trim()).filter(Boolean);
+    }
+};
+
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * GET /api/blog/admin/all?search=&status=published|draft&category=&page=&limit=
+ * Admin: every post (drafts included) plus summary stats for the manager page.
+ */
+export const getAdminPosts = async (req, res) => {
+    try {
+        const { search, status, category } = req.query;
+        const page = Math.max(1, Number(req.query.page) || 1);
+        const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 12));
+
+        const filter = {};
+        if (status === "published") filter.published = true;
+        if (status === "draft") filter.published = false;
+        if (category) filter.category = category;
+        if (search?.trim()) {
+            const rx = new RegExp(escapeRegex(search.trim()), "i");
+            filter.$or = [{ title: rx }, { slug: rx }, { excerpt: rx }];
+        }
+
+        const [posts, total, grouped] = await Promise.all([
+            Blog.find(filter).sort({ date: -1 }).skip((page - 1) * limit).limit(limit),
+            Blog.countDocuments(filter),
+            Blog.aggregate([
+                {
+                    $group: {
+                        _id: null,
+                        total: { $sum: 1 },
+                        published: { $sum: { $cond: ["$published", 1, 0] } },
+                        featured: { $sum: { $cond: ["$featured", 1, 0] } },
+                        views: { $sum: { $ifNull: ["$views", 0] } },
+                    },
+                },
+            ]),
+        ]);
+
+        const g = grouped[0] ?? { total: 0, published: 0, featured: 0, views: 0 };
+        res.status(200).json({
+            success: true,
+            data: posts,
+            stats: {
+                total: g.total,
+                published: g.published,
+                drafts: g.total - g.published,
+                featured: g.featured,
+                views: g.views,
+            },
+            pagination: { total, page, limit, totalPages: Math.ceil(total / limit) },
+        });
+    } catch (error) {
+        res.status(500).json({ success: false, message: "Failed to fetch posts", error: error.message });
+    }
+};
+
 /**
  * GET /api/blog
  */
@@ -98,7 +163,10 @@ export const getPostBySlug = async (req, res) => {
         const filter = /^[0-9a-fA-F]{24}$/.test(key) ? { $or: [{ slug: key }, { _id: key }] } : { slug: key };
         if (req.query.includeDrafts !== "true") filter.published = true;
 
-        const post = await Blog.findOne(filter);
+        const isPublicView = req.query.includeDrafts !== "true";
+        const post = isPublicView
+            ? await Blog.findOneAndUpdate(filter, { $inc: { views: 1 } }, { new: true, timestamps: false })
+            : await Blog.findOne(filter);
 
         if (!post) {
             return res.status(404).json({ success: false, message: "Post not found" });
@@ -171,7 +239,7 @@ export const createPost = async (req, res) => {
             topStory: topStory === "true" || topStory === true,
             metaTitle,
             metaDescription,
-            keywords: keywords ? JSON.parse(keywords) : [],
+            keywords: keywords ? parseKeywords(keywords) : [],
             author,
             published: published === undefined ? true : published === "true" || published === true,
             images,
@@ -218,7 +286,7 @@ export const updatePost = async (req, res) => {
         if (topStory !== undefined) post.topStory = topStory === "true" || topStory === true;
         if (metaTitle !== undefined) post.metaTitle = metaTitle;
         if (metaDescription !== undefined) post.metaDescription = metaDescription;
-        if (keywords !== undefined) post.keywords = JSON.parse(keywords);
+        if (keywords !== undefined) post.keywords = parseKeywords(keywords);
         if (author !== undefined) post.author = author;
         if (published !== undefined) post.published = published === "true" || published === true;
         if (date !== undefined) post.date = date;

@@ -5,7 +5,47 @@ import Address from "../models/addressModel.js"
 import Order from "../models/placeorder.js";
 import { removefromCart, clearCartItem } from "./cartController.js";
 import { mapShipmozoStatus } from '../utils/trackingStatusMap.js'
+import { applyCoupon, redeemCoupon, shippingFor, FREE_SHIPPING_THRESHOLD } from "../services/couponService.js";
 import { pushOrder, trackOrder, assignCourier, calculateRates } from "../services/shipmozoservices.js";
+
+// Prices a cart from the database (current price + stock check). Throws Error with .status = 400.
+const priceItems = async (items) => {
+    const bad = (message) => Object.assign(new Error(message), { status: 400 });
+    let itemsTotal = 0;
+    const orderItems = [];
+
+    for (const item of items) {
+        if (!item.productId || !Number.isInteger(item.quantity) || item.quantity <= 0) {
+            throw bad("Each item must have a valid productId and a positive integer quantity");
+        }
+        const product = await Product.findById(item.productId);
+        if (!product || !product.isActive) throw bad(`Product not available: ${item.productId}`);
+
+        let unitPrice;
+        let variant = null;
+        if (item.variantId) {
+            variant = product.variants.id(item.variantId);
+            if (!variant) throw bad("Variant not found");
+            if (variant.stock < item.quantity) throw bad(`Insufficient stock for ${product.name} (${variant.size})`);
+            unitPrice = variant.discountPrice || variant.price;
+        } else {
+            if (product.stock < item.quantity) throw bad(`Insufficient stock for ${product.name}`);
+            unitPrice = product.discountPrice || product.price;
+        }
+
+        itemsTotal += unitPrice * item.quantity;
+        orderItems.push({
+            product: product._id,
+            name: product.name,
+            image: product.images?.[0]?.url || "",
+            size: variant?.size,
+            variantId: variant?._id,
+            price: unitPrice,
+            quantity: item.quantity,
+        });
+    }
+    return { itemsTotal, orderItems };
+};
 
 // ---------------- Shared: decrement stock + push to Shipmozo ----------------
 // Used by both the COD path (right after order creation) and verifyPayment
@@ -44,6 +84,9 @@ const finalizeOrder = async (order, paymentType) => {
     if (order.stockIssue) {
         await order.save();
     }
+
+    // Count the coupon redemption once the order is confirmed (COD now, prepaid after payment)
+    await redeemCoupon(order.couponCode).catch((e) => console.error("redeemCoupon failed:", e.message));
 
     // ---------------- Push order to Shipmozo ----------------
     // NOTE: requires SHIPMOZO_WAREHOUSE_ID and SHIPMOZO_PICKUP_PINCODE in your
@@ -150,7 +193,7 @@ const finalizeOrder = async (order, paymentType) => {
 export const createOrder = async (req, res) => {
     try {
         const userId = req.user.id;
-        const { items, addressId, paymentMode } = req.body;
+        const { items, addressId, paymentMode, promoCode } = req.body;
 
         const mode = paymentMode === "COD" ? "COD" : "Prepaid";
 
@@ -174,58 +217,12 @@ export const createOrder = async (req, res) => {
         }
 
         // Recompute prices from DB — never trust amounts sent from frontend
-        let itemsTotal = 0;
-        const orderItems = [];
+        const { itemsTotal, orderItems } = await priceItems(items);
 
-        for (const item of items) {
-            const product = await Product.findById(item.productId);
-            if (!product || !product.isActive) {
-                return res.status(400).json({
-                    success: false,
-                    message: `Product not available: ${item.productId}`,
-                });
-            }
-
-            let unitPrice;
-            let variant = null;
-
-            if (item.variantId) {
-                variant = product.variants.id(item.variantId);
-                if (!variant) {
-                    return res.status(400).json({ success: false, message: "Variant not found" });
-                }
-                if (variant.stock < item.quantity) {
-                    return res.status(400).json({
-                        success: false,
-                        message: `Insufficient stock for ${product.name} (${variant.size})`,
-                    });
-                }
-                unitPrice = variant.discountPrice || variant.price;
-            } else {
-                if (product.stock < item.quantity) {
-                    return res.status(400).json({
-                        success: false,
-                        message: `Insufficient stock for ${product.name}`,
-                    });
-                }
-                unitPrice = product.discountPrice || product.price;
-            }
-
-            itemsTotal += unitPrice * item.quantity;
-
-            orderItems.push({
-                product: product._id,
-                name: product.name,
-                image: product.images?.[0]?.url || "",
-                size: variant?.size,
-                variantId: variant?._id,
-                price: unitPrice,
-                quantity: item.quantity,
-            });
-        }
-
-        const shippingFee = itemsTotal >= 999 ? 0 : 60; // adjust to your actual rule
-        const totalAmount = itemsTotal + shippingFee;
+        // Coupon is re-validated server-side; the client-side discount is never trusted
+        const { coupon, discount } = await applyCoupon(promoCode, itemsTotal);
+        const shippingFee = shippingFor(itemsTotal);
+        const totalAmount = itemsTotal - discount + shippingFee;
 
         // ---------------- COD branch ----------------
         // No Razorpay order needed for COD; order is placed immediately and
@@ -246,6 +243,8 @@ export const createOrder = async (req, res) => {
                 },
                 items: orderItems,
                 itemsTotal,
+                discount,
+                couponCode: coupon?.code,
                 shippingFee,
                 totalAmount,
                 paymentMode: "COD",
@@ -286,6 +285,8 @@ export const createOrder = async (req, res) => {
             },
             items: orderItems,
             itemsTotal,
+            discount,
+            couponCode: coupon?.code,
             shippingFee,
             totalAmount,
             paymentMode: "Prepaid",
@@ -300,7 +301,46 @@ export const createOrder = async (req, res) => {
             key: process.env.RAZORPAY_API_KEY,
         });
     } catch (err) {
-        res.status(500).json({ success: false, message: err.message });
+        res.status(err.status || 500).json({ success: false, message: err.message });
+    }
+};
+
+// ---------------- Quote (cart / payment page totals) ----------------
+// body: { items: [{ productId, variantId?, quantity }], promoCode? }
+// Read-only: returns exactly what createOrder would charge, so the UI never shows a different total.
+export const quoteOrder = async (req, res) => {
+    try {
+        const { items, promoCode } = req.body;
+        if (!Array.isArray(items) || items.length === 0) {
+            return res.status(400).json({ success: false, message: "Cart is empty" });
+        }
+
+        const { itemsTotal } = await priceItems(items);
+
+        let coupon = null;
+        let discount = 0;
+        let couponError = null;
+        try {
+            ({ coupon, discount } = await applyCoupon(promoCode, itemsTotal));
+        } catch (e) {
+            if (!e.status) throw e;
+            couponError = e.message;
+        }
+
+        const shippingFee = shippingFor(itemsTotal);
+        res.status(200).json({
+            success: true,
+            itemsTotal,
+            discount,
+            shippingFee,
+            totalAmount: itemsTotal - discount + shippingFee,
+            coupon: coupon ? { code: coupon.code, description: coupon.description } : null,
+            couponError,
+            freeShippingThreshold: FREE_SHIPPING_THRESHOLD,
+            freeShippingRemaining: Math.max(0, FREE_SHIPPING_THRESHOLD - itemsTotal),
+        });
+    } catch (err) {
+        res.status(err.status || 500).json({ success: false, message: err.message });
     }
 };
 
