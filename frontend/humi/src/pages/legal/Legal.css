@@ -1,0 +1,47 @@
+.lg {
+  --gold: #c9a227;
+  --gold-dark: #755b00;
+  --gold-deep: #4b3a00;
+  --ink: #1b1c1c;
+  --ink-soft: #4f4838;
+  --line: #e4dccb;
+
+  background: #fbf9f9;
+  color: var(--ink);
+  font-family: "Manrope", -apple-system, "Segoe UI", sans-serif;
+  padding: 32px 16px 88px;
+  min-height: 70vh;
+}
+.lg *, .lg *::before, .lg *::after { box-sizing: border-box; }
+.lg h1, .lg h2, .lg p, .lg ul, .lg ol { margin: 0; padding: 0; }
+
+.lg__wrap { max-width: 780px; margin: 0 auto; background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 28px 22px 32px; }
+
+.lg__head { padding-bottom: 20px; border-bottom: 1px solid var(--line); margin-bottom: 20px; }
+.lg__eyebrow { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: var(--gold-dark); margin-bottom: 8px; }
+.lg__head h1 { font-family: "Fraunces", Georgia, serif; font-weight: 500; font-size: clamp(2rem, 6vw, 2.8rem); line-height: 1.12; }
+.lg__updated { margin-top: 8px; font-size: 0.82rem; color: var(--ink-soft); }
+.lg__intro { margin-top: 14px; font-size: 1.02rem; line-height: 1.7; color: var(--ink-soft); }
+
+.lg__toc { background: #fdfaf2; border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; margin-bottom: 8px; }
+.lg__toc ol { list-style: decimal; padding-left: 20px; display: grid; gap: 4px; font-size: 0.9rem; }
+.lg__toc a { color: var(--gold-dark); text-decoration: none; font-weight: 600; }
+.lg__toc a:hover { text-decoration: underline; }
+
+.lg__section { padding-top: 22px; scroll-margin-top: 90px; }
+.lg__section h2 { font-family: "Fraunces", Georgia, serif; font-weight: 500; font-size: 1.35rem; line-height: 1.3; margin-bottom: 10px; }
+.lg__section h2 span { color: var(--gold-dark); }
+.lg__section p { font-size: 0.98rem; line-height: 1.75; color: var(--ink-soft); }
+.lg__section p + p, .lg__section p + ul, .lg__section ul + p { margin-top: 12px; }
+.lg__section ul { list-style: disc; padding-left: 22px; display: grid; gap: 8px; font-size: 0.98rem; line-height: 1.7; color: var(--ink-soft); }
+.lg__section b { color: var(--ink); }
+.lg a { color: var(--gold-dark); }
+.lg a:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 3px; }
+
+.lg__foot { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 0.92rem; color: var(--ink-soft); }
+.lg__foot nav { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 12px; font-weight: 700; }
+
+@media (min-width: 720px) {
+  .lg { padding: 56px 24px 110px; }
+  .lg__wrap { padding: 44px 52px 48px; }
+}

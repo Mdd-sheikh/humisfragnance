@@ -31,6 +31,8 @@ export const mapPost = (post) => {
     return {
         id: post._id,
         slug: post.slug,
+        dateISO: post.date ? new Date(post.date).toISOString() : undefined,
+        updatedISO: post.updatedDate ? new Date(post.updatedDate).toISOString() : post.updatedAt,
         title: post.title,
         category: post.category,
         date: formatDate(post.date),

@@ -1,293 +1,114 @@
-import React, { useContext, useState } from "react";
-import "./Giftpage.css";
-import { Assets, GIFT_SETS } from "../../assets/Assests";
+import { useContext, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import axios from "axios";
+import { toast } from "react-toastify";
+import Seo from "../../components/seo/Seo";
 import { Context } from "../../context/Context";
-import { Link, Links } from "react-router-dom";
+import { SITE } from "../../utils/site";
+import { formatINR, mapProduct } from "../../utils/product";
+import "./Giftpage.css";
 
-/**
- * Gift Page — "The Art of Gifting"
- *
- * Follows the same data + cart pattern as ShopPage.jsx:
- * - Gift sets are pulled from an array (GIFT_SETS) exported from
- *   ../../assets/Assests, exactly like PRODUCTS is in ShopPage.
- * - Adding an item uses the same Context -> addToCart(product, qty) call.
- *
- * Expected GIFT_SETS shape (add this export to Assests.js):
- * {
- *   id: "gift-sultans-treasury",
- *   name: "The Sultan's Treasury",
- *   notes: "Oud, Amber & Rose Musk",
- *   price: 285.0,
- *   image: sultansTreasuryImg,   // imported asset, same as product.image
- *   badge: "NEW ARRIVAL",        // optional
- * }
- */
+// Gift sets are real products from the store: anything named like a gift set, combo or collection set.
+const isGiftProduct = (p) => /gift|combo|collection set/i.test(p.name);
+
+const TIPS = [
+  { title: "Think about who they are", text: "Fresh citrus and florals suit people who like clean, light scents. Oud and woody notes suit those who prefer something deeper and warmer." },
+  { title: "Let a set do the choosing", text: "A set with several 20ml bottles gives them options for different moods and days, and is a low-risk way to introduce someone to a new brand." },
+  { title: "Check stock early", text: "Popular sets can sell out, especially around festivals and birthdays, so it helps to order a few days ahead." },
+];
 
 export default function Giftpage() {
-  return (
-    <div className="gift-page">
-      <GiftHero />
-      <CuratedGiftSets />
-      <CreateYourOwn />
-      <CorporateGifting />
-    </div>
-  );
-}
+  const { API_URL, addToCart, cart } = useContext(Context);
+  const [items, setItems] = useState(null); // null = loading
 
-/* ---------------------------------------------------------- */
-/* Hero — "The Art of Gifting"                                 */
-/* ---------------------------------------------------------- */
+  useEffect(() => {
+    let cancelled = false;
+    axios
+      .get(`${API_URL}/product/get`, { params: { limit: 200 } })
+      .then((res) => !cancelled && setItems((res.data.products || []).map(mapProduct).filter(isGiftProduct)))
+      .catch(() => !cancelled && setItems([]));
+    return () => {
+      cancelled = true;
+    };
+  }, [API_URL]);
 
-function GiftHero() {
-  const heroImage = GIFT_SETS?.[0]?.image;
-
-  return (
-    <section className="gift-hero">
-      <div className="gift-hero__copy">
-        <span className="gift-eyebrow">
-          <span className="gift-eyebrow-dot" />
-          Exquisite Experiences
-        </span>
-        <h1 className="gift-hero__title">The Art of Gifting</h1>
-        <p className="gift-hero__subtitle">
-          Elevate every occasion with our meticulously curated fragrance
-          collections, designed for those who appreciate the finer notes of
-          life.
-        </p>
-        <button type="button" className="gift-btn gift-btn--gold">
-          Discover Collections
-        </button>
-      </div>
-
-      <div className="gift-hero__media">
-        <div className="gift-hero__glow" aria-hidden="true" />
-        {heroImage ? (
-          <img src={Assets.gift_header} alt="Opened gift box with fragrance bottle" />
-        ) : (
-          <div className="gift-hero__placeholder" aria-hidden="true" />
-        )}
-      </div>
-    </section>
-  );
-}
-
-/* ---------------------------------------------------------- */
-/* Curated Gift Sets — array-driven grid                       */
-/* ---------------------------------------------------------- */
-
-function CuratedGiftSets() {
-  return (
-    <section className="gift-section">
-      <div className="gift-section__head">
-        <div>
-          <h2 className="gift-section__title">Curated Gift Sets</h2>
-          <p className="gift-section__subtitle">
-            Hand-selected pairings for ultimate sophistication.
-          </p>
-        </div>
-        <a className="gift-view-all" href="#all-gift-sets">
-          View all
-          <span aria-hidden="true">→</span>
-        </a>
-      </div>
-
-      <div className="gift-grid">
-        {GIFT_SETS.map((giftSet) => (
-          <GiftCard key={giftSet.id} giftSet={giftSet} />
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function GiftCard({ giftSet }) {
-  const { addToCart } = useContext(Context);
-  const [justAdded, setJustAdded] = useState(false);
-
-  const handleQuickAdd = () => {
-    addToCart(giftSet, 1);
-    setJustAdded(true);
-    window.clearTimeout(handleQuickAdd._t);
-    handleQuickAdd._t = window.setTimeout(() => setJustAdded(false), 1300);
+  const add = (p) => {
+    const inBag = cart?.[p.id]?.qty || 0;
+    if (p.stock - inBag <= 0) return toast.info(p.stock <= 0 ? `${p.name} is sold out.` : "You already have all available units in your bag.");
+    addToCart(p, 1);
+    toast.success(`${p.name} added to your bag`);
   };
 
   return (
-    <article className="gift-card">
-      <div className="gift-card__media">
-        {giftSet.badge && (
-          <span className="gift-card__badge">{giftSet.badge}</span>
+    <div className="gf">
+      <Seo
+        title={`Perfume Gift Sets for Him & Her | ${SITE.name}`}
+        description="Shop perfume gift sets and combo boxes from Humi's Fragrance: several scents in one box, for birthdays, festivals and thank-yous. Delivery across India."
+        path="/gift"
+      />
+
+      <header className="gf__hero">
+        <p className="gf__eyebrow">Gifting</p>
+        <h1>Gift sets</h1>
+        <p>Can't pick just one scent? Our gift sets and combo boxes bring several fragrances together, ready to give.</p>
+      </header>
+
+      <section aria-label="Gift sets" className="gf__section">
+        {items === null ? (
+          <div className="gf__grid" aria-busy="true">
+            {[0, 1, 2].map((i) => <div className="gf__card gf__card--skeleton" key={i} />)}
+          </div>
+        ) : items.length === 0 ? (
+          <div className="gf__empty">
+            <p>Our gift sets are being restocked. Browse all fragrances meanwhile.</p>
+            <Link to="/shop" className="gf__btn">Shop all fragrances</Link>
+          </div>
+        ) : (
+          <ul className="gf__grid">
+            {items.map((p) => (
+              <li key={p.id} className={`gf__card${p.stock <= 0 ? " is-soldout" : ""}`}>
+                <Link to={`/product/${p.id}`} className="gf__media">
+                  <img src={p.image} alt={p.name} loading="lazy" />
+                  {p.discountPct > 0 && <span className="gf__badge">{p.discountPct}% off</span>}
+                  {p.stock <= 0 && <span className="gf__sold">Sold out</span>}
+                </Link>
+                <div className="gf__body">
+                  {p.size && <p className="gf__size">{p.size}</p>}
+                  <h2><Link to={`/product/${p.id}`}>{p.name}</Link></h2>
+                  <p className="gf__desc">{p.description}</p>
+                  <p className="gf__price">
+                    <b>{formatINR(p.price)}</b>
+                    {p.compareAt && <s>{formatINR(p.compareAt)}</s>}
+                  </p>
+                  <button type="button" className="gf__btn" onClick={() => add(p)} disabled={p.stock <= 0}>
+                    {p.stock <= 0 ? "Sold out" : "Add to bag"}
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
         )}
-        <img src={giftSet.image} alt={giftSet.name} loading="lazy" />
-      </div>
+      </section>
 
-      <div className="gift-card__body">
-        <h3 className="gift-card__name">{giftSet.name}</h3>
-        <p className="gift-card__notes">{giftSet.notes}</p>
-
-        <div className="gift-card__footer">
-          <span className="gift-card__price">
-            ${giftSet.price.toFixed(2)}
-          </span>
-          <button
-            type="button"
-            className={`gift-card__add ${justAdded ? "is-added" : ""}`}
-            onClick={handleQuickAdd}
-          >
-            {justAdded ? "Added ✓" : "Quick Add"}
-          </button>
-        </div>
-      </div>
-    </article>
-  );
-}
-
-/* ---------------------------------------------------------- */
-/* Create Your Own — 3-step builder                             */
-/* ---------------------------------------------------------- */
-
-const BUILD_STEPS = [
-  {
-    id: 1,
-    title: "Choose Your Box",
-    copy: "Select from our signature matte cream or deep navy velvet options.",
-    done: true,
-  },
-  {
-    id: 2,
-    title: "Select Your Scents",
-    copy: "Choose 3 travel-sized attars or 1 signature full-size bottle.",
-    done: false,
-  },
-  {
-    id: 3,
-    title: "Add a Message",
-    copy: "Handwritten gold-foil calligraphy on luxury cardstock.",
-    done: false,
-  },
-];
-
-function CreateYourOwn() {
-  const builderImage = GIFT_SETS?.[1]?.image;
-
-  return (
-    <section className="gift-section gift-section--muted">
-      <div className="gift-section__head gift-section__head--center">
-        <h2 className="gift-section__title">Create Your Own</h2>
-        <p className="gift-section__subtitle">
-          Personalize a unique olfactory journey for someone special. Follow
-          our three-step process to build your custom gift set.
-        </p>
-      </div>
-
-      <div className="builder">
-        <div className="builder__media">
-          {builderImage ? (
-            <img src={builderImage} alt="Custom gift box, embossed" />
-          ) : (
-            <div className="builder__placeholder" aria-hidden="true">
-              ELIXIR
-            </div>
-          )}
-          <blockquote className="builder__quote">
-            <p>"Truly the most beautiful packaging I've ever received."</p>
-            <cite>— Elena M.</cite>
-          </blockquote>
-        </div>
-
-        <div className="builder__steps">
-          {BUILD_STEPS.map((step) => (
-            <div
-              key={step.id}
-              className={`builder__step ${step.done ? "is-done" : ""}`}
-            >
-              <span className="builder__step-number">
-                {step.done ? <CheckIcon /> : step.id}
-              </span>
-              <div>
-                <h4>{step.title}</h4>
-                <p>{step.copy}</p>
-              </div>
-            </div>
+      <section className="gf__tips" aria-labelledby="gf-tips">
+        <h2 id="gf-tips">How to choose a fragrance gift</h2>
+        <ul>
+          {TIPS.map((t) => (
+            <li key={t.title}>
+              <h3>{t.title}</h3>
+              <p>{t.text}</p>
+            </li>
           ))}
+        </ul>
+      </section>
 
-          <button type="button" className="gift-btn gift-btn--dark gift-btn--block">
-            Start Customizing
-          </button>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ---------------------------------------------------------- */
-/* Corporate Gifting                                            */
-/* ---------------------------------------------------------- */
-
-function CorporateGifting() {
-  return (
-    <section className="corporate">
-      <div className="corporate__rule" aria-hidden="true" />
-      <RibbonIcon />
-      <h2 className="corporate__title">Corporate Gifting</h2>
-      <p className="corporate__subtitle">
-        For businesses that value excellence. Impress your clients and
-        partners with bespoke fragrance experiences, custom branding, and
-        global concierge delivery.
-      </p>
-      <div className="corporate__actions">
-       <Link to="/contact"><button type="button" className="gift-btn gift-btn--brown">
-          Consult with an Expert
-        </button></Link> 
-        <button type="button" className="gift-btn gift-btn--outline">
-          View Brochure
-        </button>
-      </div>
-    </section>
-  );
-}
-
-/* ---------------------------------------------------------- */
-/* Icons                                                        */
-/* ---------------------------------------------------------- */
-
-function CheckIcon() {
-  return (
-    <svg width="12" height="12" viewBox="0 0 10 10" fill="none" aria-hidden="true">
-      <path
-        d="M1.5 5L4 7.5L8.5 2"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function RibbonIcon() {
-  return (
-    <svg
-      className="corporate__icon"
-      width="34"
-      height="34"
-      viewBox="0 0 34 34"
-      fill="none"
-      aria-hidden="true"
-    >
-      <circle cx="17" cy="12" r="8" stroke="currentColor" strokeWidth="1.6" />
-      <path
-        d="M17 6.5l1.4 3 3.3.3-2.5 2.2.8 3.2-3-1.8-3 1.8.8-3.2-2.5-2.2 3.3-.3z"
-        stroke="currentColor"
-        strokeWidth="1"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M12.5 18.5L10 31l7-3.5 7 3.5-2.5-12.5"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      />
-    </svg>
+      <section className="gf__bulk">
+        <h2>Gifting for a group or an event?</h2>
+        <p>Message us on WhatsApp with what you have in mind and we'll help you put it together.</p>
+        <a href={SITE.whatsapp} target="_blank" rel="noopener noreferrer" className="gf__btn gf__btn--ghost">
+          Chat on WhatsApp
+        </a>
+      </section>
+    </div>
   );
 }

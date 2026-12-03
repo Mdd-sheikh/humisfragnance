@@ -4,6 +4,8 @@ import axios from "axios";
 import { Context } from "../../../context/Context";
 import { toast } from "react-toastify";
 import { getStock } from "../../../utils/product";
+import Seo from "../../../components/seo/Seo";
+import { SITE, absoluteUrl } from "../../../utils/site";
 import "./ProductDetail.css";
 
 export default function ProductDetail() {
@@ -109,8 +111,52 @@ export default function ProductDetail() {
         handleAddToCart();
     };
 
+    const productUrl = `/product/${product.slug || product.id}`;
+    const productJsonLd = {
+        "@context": "https://schema.org",
+        "@type": "Product",
+        name: product.name,
+        image: gallery.filter(Boolean),
+        description: String(product.description || "").replace(/\s+/g, " ").trim().slice(0, 500),
+        sku: String(product.id),
+        category: product.category,
+        brand: { "@type": "Brand", name: SITE.name },
+        offers: {
+            "@type": "Offer",
+            url: absoluteUrl(productUrl),
+            priceCurrency: "INR",
+            price: Number(product.price),
+            itemCondition: "https://schema.org/NewCondition",
+            availability: product.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+            seller: { "@type": "Organization", name: SITE.name },
+        },
+        ...(product.reviews > 0 && product.rating > 0
+            ? { aggregateRating: { "@type": "AggregateRating", ratingValue: product.rating, reviewCount: product.reviews } }
+            : {}),
+    };
+    const sizeLabel = product.sizes?.[0]?.label;
+
     return (
         <div className="pd-page">
+            <Seo
+                title={`${product.name}${sizeLabel ? ` ${sizeLabel}` : ""} | Buy Online | ${SITE.name}`}
+                description={`${product.name}${sizeLabel ? ` (${sizeLabel})` : ""} at ₹${product.price}. ${String(product.description || "").replace(/\s+/g, " ").trim()}`}
+                path={productUrl}
+                image={gallery[0]}
+                type="product"
+                jsonLd={[
+                    productJsonLd,
+                    {
+                        "@context": "https://schema.org",
+                        "@type": "BreadcrumbList",
+                        itemListElement: [
+                            { "@type": "ListItem", position: 1, name: "Home", item: absoluteUrl("/") },
+                            { "@type": "ListItem", position: 2, name: "Shop", item: absoluteUrl("/shop") },
+                            { "@type": "ListItem", position: 3, name: product.name, item: absoluteUrl(productUrl) },
+                        ],
+                    },
+                ]}
+            />
             <div className="pd-top">
                 <div className="pd-gallery">
                     <div className="pd-thumbs">

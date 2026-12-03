@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import axios from "axios";
 import { Context } from "../../context/Context";
 import { mapPost } from "./blogApi";
+import Seo from "../../components/seo/Seo";
 import "./Blog.css";
 
 const Blog = () => {
@@ -34,13 +35,10 @@ const Blog = () => {
         return () => controller.abort();
     }, [loadPosts]);
 
-    useEffect(() => {
-        document.title = "The Journal | Humi's Fragrance";
-    }, []);
-
     if (loading) {
         return (
             <div className="blog-page">
+                <Seo title="The Journal | Humi's Fragrance" description="Guides, launches and stories from Humi's Fragrance: how to wear attar, choosing a scent for the season and more." path="/blog" />
                 <p className="blog-state">Loading stories…</p>
             </div>
         );
@@ -49,6 +47,7 @@ const Blog = () => {
     if (error) {
         return (
             <div className="blog-page">
+                <Seo title="The Journal | Humi's Fragrance" description="Guides, launches and stories from Humi's Fragrance: how to wear attar, choosing a scent for the season and more." path="/blog" />
                 <div className="blog-state">
                     <p>{error}</p>
                     <button type="button" className="blog-read-more" onClick={() => loadPosts()}>
@@ -62,6 +61,7 @@ const Blog = () => {
     if (posts.length === 0) {
         return (
             <div className="blog-page">
+                <Seo title="The Journal | Humi's Fragrance" description="Guides, launches and stories from Humi's Fragrance: how to wear attar, choosing a scent for the season and more." path="/blog" />
                 <header className="blog-header">
                     <h1 className="blog-header__title">The Journal</h1>
                     <p className="blog-header__subtitle">
@@ -78,6 +78,7 @@ const Blog = () => {
 
     return (
         <div className="blog-page">
+                <Seo title="The Journal | Humi's Fragrance" description="Guides, launches and stories from Humi's Fragrance: how to wear attar, choosing a scent for the season and more." path="/blog" />
             <div className="blog-banner">
                 <span className="blog-banner__tag">Latest</span>
                 <p className="blog-banner__text">

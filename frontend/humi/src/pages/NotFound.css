@@ -1,0 +1,9 @@
+.nf { min-height: 60vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 10px; padding: 48px 16px; font-family: "Manrope", -apple-system, sans-serif; color: #1b1c1c; background: #fbf9f9; }
+.nf__code { font-family: "Fraunces", Georgia, serif; font-size: 4.5rem; font-weight: 500; color: #c9a227; line-height: 1; margin: 0; }
+.nf h1 { font-family: "Fraunces", Georgia, serif; font-weight: 500; font-size: clamp(1.6rem, 5vw, 2.3rem); margin: 0; }
+.nf p { color: #4f4838; margin: 0; max-width: 46ch; line-height: 1.6; }
+.nf__links { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 14px; }
+.nf__btn { padding: 12px 22px; border-radius: 12px; border: 1px solid #e4dccb; background: #fff; color: #1b1c1c; font-weight: 800; font-size: 0.9rem; text-decoration: none; }
+.nf__btn:hover { border-color: #c9a227; }
+.nf__btn--primary { background: #755b00; border-color: #755b00; color: #fff; }
+.nf__btn--primary:hover { background: #4b3a00; }

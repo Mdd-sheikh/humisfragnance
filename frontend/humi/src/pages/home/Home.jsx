@@ -7,10 +7,13 @@ import HomeJournal from '../../sections/journal/HomeJournal'
 import Shopbyuse from '../../sections/shopbyuse/Shopbyuse'
 import Productgrid from '../../sections/products/Productgrid'
 import SeasonalEdit from '../../sections/season/SeasonalEdit'
+import Seo from '../../components/seo/Seo'
+import { SITE } from '../../utils/site'
 
 const Home = () => {
   return (
     <div className='home-section'>
+      <Seo title="Humi's Fragrance | Premium Attars & Perfumes in Kolkata, Delivered Across India" description={SITE.description} path="/" />
       <div className="hero-sec">
         <Hero/>
       </div>

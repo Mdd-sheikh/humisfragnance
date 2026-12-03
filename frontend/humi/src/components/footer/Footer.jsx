@@ -4,7 +4,9 @@ import {
     FaFacebookF,
     FaWhatsapp,
 } from "react-icons/fa";
+import { Link } from "react-router-dom";
 import { Assets } from "../../assets/Assests";
+import { SITE } from "../../utils/site";
 
 function Footer() {
     const year = new Date().getFullYear();
@@ -26,36 +28,39 @@ function Footer() {
                 <div className="footer__links">
 
                     <div className="footer__column">
-                        <h4>Collections</h4>
+                        <h4>Shop</h4>
 
-                        <a href="/">New Arrivals</a>
-                        <a href="/">Best Sellers</a>
-                        <a href="/gift">Gift Concierge</a>
-                        <a href="/shop">Limited Editions</a>
+                        <Link to="/shop">All Fragrances</Link>
+                        <Link to="/gift">Gift Sets</Link>
+                        <Link to="/blog">Journal</Link>
                     </div>
 
                     <div className="footer__column">
-                        <h4>Boutique</h4>
+                        <h4>Help &amp; Info</h4>
 
-                        <a href="/about">Store Locator</a>
+                        <Link to="/about">About Us</Link>
+                        <Link to="/contact">Support &amp; FAQs</Link>
+                        <Link to="/shipping-returns">Shipping &amp; Returns</Link>
                         <a href="/sitemap.xml">Sitemap</a>
-                        <a href="/blog">Blog</a>
-                        <a href="/">Contact Us</a>
                     </div>
 
                     <div className="footer__column footer__connect">
                         <h4>Connect</h4>
 
                         <div className="footer__socials">
-                            <a href="/">
-                                <FaInstagram />
-                            </a>
+                            {SITE.social.instagram && (
+                                <a href={SITE.social.instagram} target="_blank" rel="noopener noreferrer" aria-label="Instagram">
+                                    <FaInstagram />
+                                </a>
+                            )}
 
-                            <a href="/">
-                                <FaFacebookF />
-                            </a>
+                            {SITE.social.facebook && (
+                                <a href={SITE.social.facebook} target="_blank" rel="noopener noreferrer" aria-label="Facebook">
+                                    <FaFacebookF />
+                                </a>
+                            )}
 
-                            <a href="/">
+                            <a href={SITE.whatsapp} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp">
                                 <FaWhatsapp />
                             </a>
                         </div>
@@ -66,11 +71,12 @@ function Footer() {
             </div>
 
             <div className="footer__bottom">
-                <p>© {year} Humi's PARFUMS. ALL RIGHTS RESERVED.</p> 
+                <p>© {year} {SITE.name.toUpperCase()}. ALL RIGHTS RESERVED.</p>
 
                 <div className="footer__legal">
-                    <a href="/">Privacy</a>
-                    <a href="/">Terms</a>
+                    <Link to="/privacy">Privacy</Link>
+                    <Link to="/terms">Terms</Link>
+                    <Link to="/shipping-returns">Shipping &amp; Returns</Link>
                 </div>
             </div>
         </footer>

@@ -1,344 +1,98 @@
-import React from "react";
+import { Link } from "react-router-dom";
+import Seo from "../../components/seo/Seo";
+import { SITE, absoluteUrl } from "../../utils/site";
 import "./Aboutpage.css";
-import { Assets } from "../../assets/Assests";
 
-/**
- * About Page
- *
- * Section order (top to bottom):
- * 1. Hero            — cinematic dark banner, title + tagline
- * 2. Our Heritage     — origin story, copy left / image right
- * 3. The Atelier      — 3 feature cards (what we do)
- * 4. Meet the Alchemists — founders, image + quote badge left / copy right
- * 5. By the Numbers   — stats band (added — proof points build trust before values)
- * 6. Our Commitments  — Sustainability / Transparency / Innovation
- * 7. Closing CTA      — "Ready to find your signature?"
- *
- * Images are left as placeholders (`image: null`) — same pattern as
- * GiftPage / CollectionPage. Drop real imports in and they render.
- */
-
-const ATELIER_FEATURES = [
-    {
-        id: "ingredients",
-        title: "Rare Ingredients",
-        description:
-            "We source the world's most precious botanicals, from hand-picked Grasse roses to sustainably harvested Mysore sandalwood.",
-        icon: "leaf",
-    },
-    {
-        id: "blending",
-        title: "The Art of Blending",
-        description:
-            "Months of meticulous experimentation go into every scent, balancing top, heart, and base notes to achieve absolute harmony.",
-        icon: "flask",
-    },
-    {
-        id: "hand-poured",
-        title: "Hand-Poured Excellence",
-        description:
-            "Every bottle is hand-filled and inspected in our boutique laboratory to ensure the highest standards of luxury.",
-        icon: "droplet",
-    },
-];
-
-const STATS = [
-    { id: "years", value: "1+", label: "Years Combined Experience" },
-    { id: "ingredients", value: "120+", label: "Botanical Ingredients" },
-    { id: "countries", value: "18", label: "Countries Sourced From" },
-    { id: "handpoured", value: "100%", label: "Hand-Poured, Always" },
-];
-
-const VALUES = [
-    {
-        id: "sustainability",
-        title: "Sustainability",
-        description:
-            "Refillable bottles and ethically sourced ingredients are at the heart of our environmental commitment.",
-        icon: "leaf-outline",
-    },
-    {
-        id: "transparency",
-        title: "Transparency",
-        description:
-            "Full disclosure of our ingredient sourcing and crafting process, because honesty is the foundation of trust.",
-        icon: "eye",
-    },
-    {
-        id: "innovation",
-        title: "Innovation",
-        description:
-            "Blending ancient botanical wisdom with cutting-edge extraction techniques to create unique profiles.",
-        icon: "bulb",
-    },
-];
-
-const FOUNDERS = [
-    { name: "Clara Humi", role: "Lead Perfumer" },
-    { name: "Julian Vane", role: "Creative Director" },
+// Only facts about the business that are true today. Edit freely as the story grows.
+const FAMILIES = [
+  { name: "Oud", text: "Deep, resinous and long-lasting. A natural fit for cooler evenings." },
+  { name: "Woody", text: "Warm, grounded and confident, for work, dinners and evenings out." },
+  { name: "Floral", text: "Soft, bright and graceful, easy to wear every day." },
+  { name: "Citrus", text: "Crisp, fresh and energising, ideal for warm days." },
 ];
 
 export default function Aboutpage() {
-    return (
-        <div className="about-page">
-            <AboutHero />
-            <Heritage />
-            <Atelier />
-            <Alchemists />
-            <StatsBand />
-            <Commitments />
-            <ClosingCta />
-        </div>
-    );
-}
+  const addr = SITE.address;
+  return (
+    <div className="ab">
+      <Seo
+        title={`About Us | ${SITE.name}`}
+        description={`${SITE.name} is a Kolkata-based online store for premium attars and perfumes, with delivery across India. Learn who we are, what we sell and how to reach us.`}
+        path="/about"
+        jsonLd={{
+          "@context": "https://schema.org",
+          "@type": "AboutPage",
+          name: `About ${SITE.name}`,
+          url: absoluteUrl("/about"),
+          mainEntity: { "@type": "Organization", name: SITE.name, alternateName: SITE.alternateName, url: SITE.url },
+        }}
+      />
 
-/* ---------------------------------------------------------- */
-/* 1. Hero                                                       */
-/* ---------------------------------------------------------- */
+      <header className="ab__hero">
+        <p className="ab__eyebrow">About us</p>
+        <h1>About {SITE.name}</h1>
+        <p className="ab__lead">
+          {SITE.name} is a Kolkata-based online store for premium attars and perfumes. We started in {SITE.since} with a simple
+          idea: make well-made fragrances easy to discover, fairly priced and simple to order from anywhere in India.
+        </p>
+      </header>
 
-function AboutHero() {
-    return (
-        <section className="about-hero">
-            <div className="about-hero__media" aria-hidden="true">
-                <img src={Assets.humis_shop_banner} alt="" />
-                <div className="about-hero__overlay" />
-            </div>
+      <section className="ab__section">
+        <h2>What we sell</h2>
+        <p>
+          Our collection covers four fragrance families, in travel-friendly 20ml bottles, 50ml bottles and gift sets that bring
+          several scents together in one box. Every product page shows the size, price and current availability, and you can save
+          favourites to a wishlist.
+        </p>
+        <ul className="ab__grid">
+          {FAMILIES.map((f) => (
+            <li key={f.name}>
+              <h3>{f.name}</h3>
+              <p>{f.text}</p>
+            </li>
+          ))}
+        </ul>
+        <p className="ab__links">
+          <Link to="/shop">Browse all fragrances →</Link>
+          <Link to="/gift">See gift sets →</Link>
+        </p>
+      </section>
 
-            <div className="about-hero__content">
-                <h1 className="about-hero__title">The Soul of Fragrance</h1>
-                <p className="about-hero__tagline">Refining the Art of Scent</p>
-            </div>
-        </section>
-    );
-}
+      <section className="ab__section">
+        <h2>Choosing and wearing a fragrance</h2>
+        <p>
+          Picking a scent online should not be guesswork. In our <Link to="/blog">Journal</Link> we share practical guides, such as
+          how to apply fragrance so it lasts and how to match a scent to the season or the occasion, written for people who are new
+          to attars as well as long-time fans.
+        </p>
+      </section>
 
-/* ---------------------------------------------------------- */
-/* 2. Our Heritage                                                */
-/* ---------------------------------------------------------- */
+      <section className="ab__section">
+        <h2>Ordering and delivery</h2>
+        <ul className="ab__list">
+          <li>Pay online with UPI, cards, netbanking or wallets, or choose cash on delivery.</li>
+          <li>Shipping is free on orders of ₹{SITE.freeShippingOver} and above, and ₹{SITE.shippingFee} below that.</li>
+          <li>Track every order from start to delivery in <Link to="/orders">My Orders</Link>.</li>
+          <li>Read our <Link to="/shipping-returns">Shipping &amp; Returns</Link>, <Link to="/privacy">Privacy</Link> and <Link to="/terms">Terms</Link> pages for the details.</li>
+        </ul>
+      </section>
 
-function Heritage() {
-    return (
-        <section className="about-section">
-            <div className="heritage">
-                <div className="heritage__copy">
-                    <span className="about-eyebrow">Our Heritage</span>
-                    <h2 className="about-heading">Crafting Emotions into Liquid Form</h2>
-                    <p>
-                        Our story began in a small atelier tucked away in the
-                        countryside, born from a singular obsession: to capture the
-                        ephemeral beauty of memory. What started as a private
-                        exploration of botanical alchemy has evolved into a
-                        world-renowned house of artisanal perfumery.
-                    </p>
-                    <p>
-                        We believe that a fragrance is more than an accessory — it is an
-                        invisible bridge to our past and a lingering promise for the
-                        future. Every bottle is a chapter of a story waiting to be told
-                        on your skin.
-                    </p>
-                </div>
-
-                <div className="heritage__media">
-                    <img src={Assets.product_six} alt="" />
-                    <div className="heritage__placeholder" aria-hidden="true" />
-                </div>
-            </div>
-        </section>
-    );
-}
-
-/* ---------------------------------------------------------- */
-/* 3. The Atelier                                                 */
-/* ---------------------------------------------------------- */
-
-function Atelier() {
-    return (
-        <section className="about-section about-section--muted">
-            <div className="about-section__head about-section__head--center">
-                <h2 className="about-heading">The Atelier</h2>
-                <p className="about-section__subtitle">
-                    Where tradition meets modern innovation in the pursuit of
-                    perfection.
-                </p>
-            </div>
-
-            <div className="feature-grid">
-                {ATELIER_FEATURES.map((feature) => (
-                    <div key={feature.id} className="feature-card">
-                        <span className="feature-card__icon">
-                            <Icon name={feature.icon} />
-                        </span>
-                        <h3>{feature.title}</h3>
-                        <p>{feature.description}</p>
-                    </div>
-                ))}
-            </div>
-        </section>
-    );
-}
-
-/* ---------------------------------------------------------- */
-/* 4. Meet the Alchemists                                         */
-/* ---------------------------------------------------------- */
-
-function Alchemists() {
-    return (
-        <section className="about-section">
-            <div className="alchemists">
-                <div className="alchemists__media">
-                    <span className="alchemists__eyebrow-top">
-                        About — Our Story &amp; Craft
-                    </span>
-                    <video
-                        className="alchemists__video"
-                        src={Assets.humis_video}
-                        autoPlay
-                        loop
-                        muted
-                        playsInline
-                    />
-                    
-                    <blockquote className="alchemists__quote">
-                        "Fragrance is the most intense form of memory."
-                    </blockquote>
-                </div>
-
-                <div className="alchemists__copy">
-                    <span className="about-eyebrow">The Visionaries</span>
-                    <h2 className="about-heading">Meet the Alchemists</h2>
-                    <p>
-                        Founded by Clara Humi and Julian Vane, our house was built on
-                        the principle that true luxury is found in the details. With
-                        over four decades of combined experience in high-end perfumery,
-                        they lead our creative team with a vision of quiet elegance and
-                        uncompromising quality.
-                    </p>
-                    <ul className="alchemists__founders">
-                        {FOUNDERS.map((founder) => (
-                            <li key={founder.name}>
-                                <span className="alchemists__dash" aria-hidden="true" />
-                                {founder.name}, {founder.role}
-                            </li>
-                        ))}
-                    </ul>
-                </div>
-            </div>
-        </section>
-    );
-}
-
-/* ---------------------------------------------------------- */
-/* 5. By the Numbers (added)                                      */
-/* ---------------------------------------------------------- */
-
-function StatsBand() {
-    return (
-        <section className="stats-band">
-            <div className="stats-band__inner">
-                {STATS.map((stat) => (
-                    <div key={stat.id} className="stats-band__item">
-                        <span className="stats-band__value">{stat.value}</span>
-                        <span className="stats-band__label">{stat.label}</span>
-                    </div>
-                ))}
-            </div>
-        </section>
-    );
-}
-
-/* ---------------------------------------------------------- */
-/* 6. Our Commitments                                             */
-/* ---------------------------------------------------------- */
-
-function Commitments() {
-    return (
-        <section className="about-section">
-            <div className="values-grid">
-                {VALUES.map((value) => (
-                    <div key={value.id} className="value-card">
-                        <span className="value-card__icon">
-                            <Icon name={value.icon} />
-                        </span>
-                        <h4>{value.title}</h4>
-                        <p>{value.description}</p>
-                    </div>
-                ))}
-            </div>
-        </section>
-    );
-}
-
-/* ---------------------------------------------------------- */
-/* 7. Closing CTA                                                 */
-/* ---------------------------------------------------------- */
-
-function ClosingCta() {
-    return (
-        <section className="closing-cta">
-            <h2 className="about-heading">Ready to find your signature?</h2>
-            <button type="button" className="about-btn about-btn--gold">
-                Explore the Collection
-            </button>
-        </section>
-    );
-}
-
-/* ---------------------------------------------------------- */
-/* Icons                                                          */
-/* ---------------------------------------------------------- */
-
-function Icon({ name }) {
-    switch (name) {
-        case "leaf":
-        case "leaf-outline":
-            return (
-                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path
-                        d="M5 19c8 0 14-6 14-14-8 0-14 6-14 14z"
-                        stroke="currentColor"
-                        strokeWidth="1.4"
-                        strokeLinejoin="round"
-                    />
-                    <path d="M5 19c2-4 5-7 9-9" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-                </svg>
-            );
-        case "flask":
-            return (
-                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path d="M10 3h4M10.5 3v6l-5 9.5a1.5 1.5 0 001.3 2.2h10.4a1.5 1.5 0 001.3-2.2L13.5 9V3" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
-                    <path d="M8.5 16h7" stroke="currentColor" strokeWidth="1.4" />
-                </svg>
-            );
-        case "droplet":
-            return (
-                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path
-                        d="M12 3s6.5 7.2 6.5 11.5a6.5 6.5 0 11-13 0C5.5 10.2 12 3 12 3z"
-                        stroke="currentColor"
-                        strokeWidth="1.4"
-                        strokeLinejoin="round"
-                    />
-                </svg>
-            );
-        case "eye":
-            return (
-                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path d="M2 12s4-6.5 10-6.5S22 12 22 12s-4 6.5-10 6.5S2 12 2 12z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
-                    <circle cx="12" cy="12" r="2.6" stroke="currentColor" strokeWidth="1.4" />
-                </svg>
-            );
-        case "bulb":
-            return (
-                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path
-                        d="M9 18h6M10 21h4M7 10.5a5 5 0 118.7 3.4c-.8.9-1.4 1.6-1.4 2.6H9.7c0-1-.6-1.7-1.4-2.6A4.98 4.98 0 017 10.5z"
-                        stroke="currentColor"
-                        strokeWidth="1.4"
-                        strokeLinejoin="round"
-                    />
-                </svg>
-            );
-        default:
-            return null;
-    }
+      <section className="ab__section ab__contact">
+        <h2>Find and contact us</h2>
+        <address>
+          <b>{SITE.name}</b>
+          <br />
+          {addr.street}, {addr.city}, {addr.region} {addr.postalCode}, India
+          <br />
+          Email: <a href={`mailto:${SITE.email}`}>{SITE.email}</a>
+          <br />
+          WhatsApp:{" "}
+          <a href={SITE.whatsapp} target="_blank" rel="noopener noreferrer">
+            {SITE.phoneDisplay}
+          </a>
+        </address>
+        <Link to="/contact" className="ab__cta">Visit our Support page</Link>
+      </section>
+    </div>
+  );
 }

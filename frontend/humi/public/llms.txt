@@ -1,0 +1,41 @@
+# Humi's Fragrance
+
+> Humi's Fragrance (also written Humis Fragrance) is an online store for premium attars and perfumes based in Kolkata, India. It sells oud, woody, floral and citrus fragrances and gift sets, with delivery across India, secure online payment (UPI, cards, netbanking, wallets) and cash on delivery.
+
+Prices are in Indian rupees (INR). Shipping is free on orders of ₹999 and above, otherwise a flat ₹60. Orders can be tracked from the customer's account. The store's address is Patwar Bagan Lane, Kolkata, West Bengal 700005, India. Contact: humisiparfums@gmail.com or WhatsApp +91 74395 53142.
+
+## Key pages
+- [Home](https://www.humisfragrance.com/): Featured fragrances and the current seasonal edit
+- [Shop all fragrances](https://www.humisfragrance.com/shop): The full catalogue with search, filters by fragrance family, price and availability
+- [Gift sets](https://www.humisfragrance.com/gift): Combo and gift boxes
+- [Journal](https://www.humisfragrance.com/blog): Guides and stories about wearing and choosing fragrances
+- [About us](https://www.humisfragrance.com/about): Who we are and how ordering works
+- [Support and FAQs](https://www.humisfragrance.com/contact): Answers about orders, shipping, payments, coupons and returns
+
+## Products
+- [Pemier Fragrance Collection Set 8mlx8 (64ml)](https://www.humisfragrance.com/product/pemier-fragrance-collection-set-8mlx8): Experience a curated journey of scents with this exclusive set of eight travel-friendly 8ml miniatures. Discover a diverse wardrobe of capt… Price ₹599; floral fragrance.
+- [Zahra Floral (20ml)](https://www.humisfragrance.com/product/zahra-floral-1787227120289): Step into a blooming spring garden with Zahra Floral. An enchanting, romantic bouquet of fresh petals, soft white florals, and delicate mus… Price ₹199; floral fragrance.
+- [SWEET AURA (20ml)](https://www.humisfragrance.com/product/sweet-aura-1787226669534): Wrap yourself in the irresistible warmth of Sweet Aura. A luscious, gourmand blend of spun sugar, creamy vanilla, and delicate florals. Price ₹199; floral fragrance.
+- [PURE ESSENCE (20ml)](https://www.humisfragrance.com/product/pure-essence): Experience the hypnotic depth of Pure Essense. A rich, opulent oud blend infused with warm spices and velvety woods for timeless sophistica… Price ₹199; oud fragrance.
+- [Blue Breeze (20ml)](https://www.humisfragrance.com/product/blue-breeze-1787226417924): Dive into crystal-clear freshness with Blue Breeze. A crisp, invigorating citrus blend infused with cool aquatic breezes to awaken your sen… Price ₹199; oud fragrance.
+- [20mlx3 Gift Set Combo for Her (60ml)](https://www.humisfragrance.com/product/20mlx3-gift-set-combo-for-her): Elevate her signature style with the Humi's Women's Trio. Includes three travel-sized 20ml luxury fragrances: Sweet Aura, Blue breeze, and… Price ₹399; floral fragrance.
+- [20mlx3 Combo Gift Set for Men (60ml)](https://www.humisfragrance.com/product/20mlx3-combo-gift-set-for-men): Elevate your signature style with the Humi's Men's Trio. Includes three travel-sized 20ml fragrances: Pure Essence, Imperial Night, and Par… Price ₹399; woody fragrance.
+- [SWEET AURA (50ml)](https://www.humisfragrance.com/product/sweet-aura): Wrap yourself in the irresistible warmth of Sweet Aura. A luscious, gourmand blend of spun sugar, creamy vanilla, and delicate florals. Price ₹399; floral fragrance.
+- [IMPERIAL NIGHT (50ml)](https://www.humisfragrance.com/product/imperial-night): Unleash your ambition with Imperial Night. A bold, magnetic blend of aromatic spices, rich tobacco, and warm woods crafted for the modern i… Price ₹499; citrus fragrance.
+- [PARIS LUX (50ml)](https://www.humisfragrance.com/product/paris-lux): Experience the romantic allure of Paris Lux. A sophisticated woody blend wrapped in warm amber and delicate florals, capturing timeless Par… Price ₹399; woody fragrance.
+- [PURE ESSENSE (50ml)](https://www.humisfragrance.com/product/pure-essense): Experience the hypnotic depth of Pure Essense. A rich, opulent oud blend infused with warm spices and velvety woods for timeless sophistica… Price ₹399; oud fragrance.
+- [Blue Breeze (50ml)](https://www.humisfragrance.com/product/blue-breeze): Dive into crystal-clear freshness with Blue Breeze. A crisp, invigorating citrus blend infused with cool aquatic breezes to awaken your sen… Price ₹399; citrus fragrance.
+- [Zahra Floral (50ml)](https://www.humisfragrance.com/product/zahra-floral): An enchanting feminine fragrance blooming with lush floral notes. Price ₹399; floral fragrance.
+
+## Journal
+- [Gift a Fragrance Wardrobe: Our 20ml x 3 Combo Sets](https://www.humisfragrance.com/blog/gift-a-fragrance-wardrobe-20ml-combo-sets): Can't pick just one scent? Our 20ml x 3 combo gift sets for him and for her bring three distinct fragrances together in one beautiful box.
+- [Meet Blue Breeze: A Coastal Citrus Fragrance for Every Day](https://www.humisfragrance.com/blog/meet-blue-breeze-coastal-citrus-fragrance): Crisp, sun-drenched citrus groves meeting a rush of sea spray. Blue Breeze is our freshest everyday companion, available in 20ml and 50ml.
+- [How to Wear Attar: Make Your Scent Last All Day](https://www.humisfragrance.com/blog/how-to-wear-attar-make-your-scent-last): A fragrance is only as good as the way you wear it. Five simple habits that help any scent stay closer, last longer and smell the way it wa…
+
+## Policies
+- [Shipping and returns](https://www.humisfragrance.com/shipping-returns)
+- [Privacy policy](https://www.humisfragrance.com/privacy)
+- [Terms of service](https://www.humisfragrance.com/terms)
+
+## Optional
+- [Sitemap](https://www.humisfragrance.com/sitemap.xml)

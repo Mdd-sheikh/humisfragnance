@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+# private, per-customer pages: nothing useful to index
+Disallow: /cart
+Disallow: /settings
+Disallow: /orders
+Disallow: /order-confirmation/
+
+Sitemap: https://www.humisfragrance.com/sitemap.xml

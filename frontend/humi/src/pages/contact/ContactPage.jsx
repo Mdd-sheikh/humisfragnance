@@ -1,7 +1,8 @@
-import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import axios from "axios";
 import { Context } from "../../context/Context";
+import Seo from "../../components/seo/Seo";
 import "./ContactPage.css";
 
 // Update these in one place if the contact details change.
@@ -121,10 +122,6 @@ export default function ContactPage() {
   const [sendError, setSendError] = useState("");
   const [sent, setSent] = useState(false);
 
-  useEffect(() => {
-    document.title = "Support | Humi's Fragrance";
-  }, []);
-
   const faqs = useMemo(() => {
     const q = search.trim().toLowerCase();
     return FAQS.filter((f) => (topic === "all" || f.topic === topic) && (!q || `${f.q} ${f.a}`.toLowerCase().includes(q)));
@@ -184,6 +181,20 @@ export default function ContactPage() {
 
   return (
     <div className="sp">
+      <Seo
+        title="Support & FAQs | Humi's Fragrance"
+        description="Help with orders, shipping, payments, coupons and returns at Humi's Fragrance. Search our FAQs or message us on WhatsApp or email."
+        path="/contact"
+        jsonLd={{
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: FAQS.map((f) => ({
+            "@type": "Question",
+            name: f.q,
+            acceptedAnswer: { "@type": "Answer", text: f.a },
+          })),
+        }}
+      />
       {/* ---------------- hero + search ---------------- */}
       <header className="sp-hero">
         <span className="sp-eyebrow">Support</span>

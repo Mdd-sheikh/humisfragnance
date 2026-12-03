@@ -3,6 +3,8 @@ import { useParams, Link, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { Context } from "../../../context/Context";
 import { mapPost } from "../blogApi";
+import Seo from "../../../components/seo/Seo";
+import { SITE, absoluteUrl } from "../../../utils/site";
 import "./Blogdetail.css";
 
 const BlogDetail = () => {
@@ -60,29 +62,6 @@ const BlogDetail = () => {
         return () => controller.abort();
     }, [API_URL, slug]);
 
-    // Page title + meta description for SEO / browser tab
-    useEffect(() => {
-        if (!post) return;
-        const previousTitle = document.title;
-        document.title = post.metaTitle || `${post.title} | Humi's Fragrance Journal`;
-
-        let meta = document.querySelector('meta[name="description"]');
-        const createdMeta = !meta;
-        const previousDescription = meta?.getAttribute("content");
-        if (!meta) {
-            meta = document.createElement("meta");
-            meta.setAttribute("name", "description");
-            document.head.appendChild(meta);
-        }
-        meta.setAttribute("content", post.metaDescription || post.excerpt || "");
-
-        return () => {
-            document.title = previousTitle;
-            if (createdMeta) meta.remove();
-            else if (previousDescription !== null) meta.setAttribute("content", previousDescription);
-        };
-    }, [post]);
-
     if (loading) {
         return (
             <div className="blog-detail-page">
@@ -122,8 +101,30 @@ const BlogDetail = () => {
     // If the post has no body text, fall back to the excerpt so the page isn't empty
     const paragraphs = post.paragraphs.length > 0 ? post.paragraphs : [post.excerpt];
 
+    const postPath = `/blog/${post.slug}`;
+    const postJsonLd = {
+        "@context": "https://schema.org",
+        "@type": "Article",
+        headline: post.title,
+        description: post.metaDescription || post.excerpt,
+        image: post.image ? [post.image] : undefined,
+        datePublished: post.dateISO,
+        dateModified: post.updatedISO || post.dateISO,
+        author: { "@type": "Organization", name: SITE.name, url: SITE.url },
+        publisher: { "@type": "Organization", name: SITE.name, logo: { "@type": "ImageObject", url: absoluteUrl(SITE.logo) } },
+        mainEntityOfPage: absoluteUrl(postPath),
+    };
+
     return (
         <div className="blog-detail-page">
+            <Seo
+                title={post.metaTitle || `${post.title} | ${SITE.name} Journal`}
+                description={post.metaDescription || post.excerpt}
+                path={postPath}
+                image={post.image}
+                type="article"
+                jsonLd={postJsonLd}
+            />
             <button
                 type="button"
                 className="blog-detail-back"

@@ -4,6 +4,7 @@ import axios from "axios";
 import { toast } from "react-toastify";
 import "./ShopPage.css";
 import { Context } from "../../context/Context";
+import Seo from "../../components/seo/Seo";
 import { LOW_STOCK_AT, formatINR, mapProduct } from "../../utils/product";
 
 const SORT_OPTIONS = [
@@ -47,10 +48,6 @@ export default function Shoppage() {
     const [filtersOpen, setFiltersOpen] = useState(false);
     const [visible, setVisible] = useState(PAGE_SIZE);
     const [quickView, setQuickView] = useState(null);
-
-    useEffect(() => {
-        document.title = "Shop all fragrances | Humi's Fragrance";
-    }, []);
 
     useEffect(() => {
         let cancelled = false;
@@ -137,6 +134,11 @@ export default function Shoppage() {
 
     return (
         <div className="shp">
+            <Seo
+                title="Shop Attars & Perfumes Online | Humi's Fragrance"
+                description="Shop premium attars and perfumes online: oud, woody, floral and citrus fragrances, plus gift sets. Secure payment, cash on delivery and delivery across India."
+                path="/shop"
+            />
             <header className="shp-hero">
                 <span className="shp-eyebrow">The Collection</span>
                 <h1 className="shp-title">All Fragrances</h1>
